@@ -6,6 +6,7 @@ import { useMediaQuery } from "./hooks/use-media-query.js";
 import { AppLink } from "./navigation/link.js";
 import { appBack, currentEntryState, pushUrl } from "./navigation/history.js";
 import { cn } from "./lib/utils.js";
+import { SPLIT_QUERY } from "./navigation/breakpoints.js";
 import type { Crumb } from "./breadcrumbs.js";
 import { Section, Row, type RowTone } from "./list.js";
 import { PageHeader, SectionCrumbs } from "./page-layout.js";
@@ -31,7 +32,7 @@ export type SectionPage<T extends string> = {
 };
 
 /** The phone layout is a drill-in list below this width; tabs or a split view above it. */
-export const DRILL_IN_QUERY = "(min-width: 768px)";
+export const DRILL_IN_QUERY = SPLIT_QUERY;
 
 /**
  * A section with this many sub-pages or more is a split view on wide screens, like iPadOS
@@ -198,7 +199,10 @@ export function SectionLayout<T extends string>({
   return (
     <WideSection label={label} pages={pages} value={value} select={select} onPrefetch={onPrefetch}>
       <SectionCrumbs.Provider value={crumbs}>{header}</SectionCrumbs.Provider>
-      <SubPage.Provider value={subPage}>{children}</SubPage.Provider>
+      {/* Every sub-page of the list or tabs is a sibling: each one rises the same way. */}
+      <ViewTransition viewKey={`page/${value}`} depth={0}>
+        <SubPage.Provider value={subPage}>{children}</SubPage.Provider>
+      </ViewTransition>
     </WideSection>
   );
 }
@@ -327,6 +331,8 @@ function WideSection<T extends string>({
           <nav
             aria-label={label}
             data-tour="section-pages"
+            // Back puts a long list where it was (navigation/scroll-memory).
+            data-scroll-memory={`${label}:list`}
             className="sticky top-[calc(var(--sticky-top)+1rem)] max-h-[calc(100dvh-var(--sticky-top)-6rem)] overflow-y-auto overscroll-contain"
           >
             <ul className="grid gap-0.5">

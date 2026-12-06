@@ -30,7 +30,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && bun scripts/copy-styles.ts",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun test",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun test --isolate",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --react-plugin --jsx-a11y-plugin src test",
     "format": "oxfmt src test scripts package.json tsconfig.json tsconfig.build.json README.md",
