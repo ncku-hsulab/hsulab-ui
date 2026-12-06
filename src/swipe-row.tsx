@@ -50,6 +50,31 @@ export function settle({
 }
 
 /**
+ * What a click inside the row does:
+ * - after a swipe it is swallowed (a swipe is not a tap);
+ * - on an open row, a revealed button gets it; anywhere else it only closes the row;
+ * - in 編輯 it selects the row;
+ * - else it reaches the row.
+ */
+export function tapIntent({
+  moved,
+  open,
+  selecting,
+  onAction,
+}: {
+  moved: boolean;
+  open: boolean;
+  selecting: boolean;
+  /** The click is on one of the revealed buttons. */
+  onAction: boolean;
+}): "pass" | "swallow" | "close" | "select" {
+  if (moved) return "swallow";
+  if (open) return onAction ? "pass" : "close";
+  if (selecting) return "select";
+  return "pass";
+}
+
+/**
  * A list row with swipe actions, the iOS way (docs/UI-PATTERNS.md §3):
  * - on touch, the row follows the finger left to show 刪除 (and any other `actions`) under it;
  *   a full swipe deletes, a partial one stays open or closes by distance and speed; the row is
@@ -57,7 +82,14 @@ export function settle({
  * - with a mouse or keyboard, a trash button after the row's value, shown on hover or focus,
  *   with the tooltip 「刪除」 (screen readers always have it);
  * - in 編輯 (`selecting`), a check circle on the leading edge and a tap selects the row.
- * Deleting slides the row out and closes the gap, then calls `onDelete` (which offers 復原).
+ * Deleting, two ways:
+ * - undoable (no `confirmDelete`): the row slides out and closes the gap, then `onDelete` runs
+ *   (the list hides it and offers 復原);
+ * - confirm first (`confirmDelete`, e.g. a `DeletionReview`): a full swipe or the trash button
+ *   asks while the row stays (a full swipe snaps it closed, a tapped 刪除 stays revealed); only
+ *   when the answer is yes does the row slide out and close, then `onDelete` lets the list drop
+ *   it. No keeps the row as it was (closed).
+ * A list that keeps the row anyway (a failed delete) gets it back once `onDelete` settles.
  *
  * `children` is the row itself (a `NavigationRow as="div"`); this draws the `li` around it. The
  * sliding layer owns the row's look (one tint over the whole row, one separator), so nothing
@@ -67,6 +99,7 @@ export function SwipeRow({
   children,
   name,
   onDelete,
+  confirmDelete,
   actions = [],
   selecting = false,
   selected = false,
@@ -76,7 +109,16 @@ export function SwipeRow({
   children: ReactNode;
   /** What the row is, for the buttons' names (「刪除通知：…」). */
   name: string;
-  onDelete: () => void;
+  /**
+   * After the row has left: the list drops it. A promise (a refetch) is awaited before a row the
+   * list kept is shown again.
+   */
+  onDelete: () => void | Promise<unknown>;
+  /**
+   * Asks before deleting (the consumer's review); true once the item is deleted, false when the
+   * person cancels. The row stays in place until it resolves.
+   */
+  confirmDelete?: () => Promise<boolean>;
   actions?: SwipeAction[];
   selecting?: boolean;
   selected?: boolean;
@@ -88,12 +130,23 @@ export function SwipeRow({
   const x = useMotionValue(0);
   const drag = useDragControls();
   const self = useRef<HTMLLIElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [open, setOpen] = useState(false);
   // 編輯 closes an open row.
   if (selecting && open) setOpen(false);
   const [armed, setArmed] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // The consumer's confirmation is open.
+  const [asking, setAsking] = useState(false);
   const openWidth = ACTION_WIDTH * (actions.length + 1);
   const fullAt = () => Math.max(openWidth + 40, (self.current?.offsetWidth ?? 375) * 0.6);
 
@@ -115,10 +168,11 @@ export function SwipeRow({
   useEffect(() => {
     if (selecting) x.jump(0);
   }, [selecting, x]);
-  // Another row opening, or a tap anywhere else, closes this one.
+  // Another row opening, or a tap anywhere else, closes this one (not while its confirmation,
+  // which is elsewhere on the page, is open).
   const closeNow = useEffectEvent(close);
   useEffect(() => {
-    if (!open) return;
+    if (!open || asking) return;
     const close = closeNow;
     const others = (event: Event) => {
       if ((event as CustomEvent).detail !== self.current) close();
@@ -132,12 +186,12 @@ export function SwipeRow({
       window.removeEventListener(OPEN_EVENT, others);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [open]);
+  }, [open, asking]);
 
   /** Slides the row out, closes the gap, then deletes (the list removes the row). */
-  async function remove() {
+  async function leave() {
     const row = self.current;
-    if (leaving || !row) return;
+    if (!row) return;
     setLeaving(true);
     if (!reduced) {
       await animate(x, -row.offsetWidth, { duration: 0.18, ease: [0.32, 0.72, 0, 1] });
@@ -147,7 +201,11 @@ export function SwipeRow({
         { duration: 0.22, ease: [0.32, 0.72, 0, 1] },
       );
     }
-    onDelete();
+    try {
+      await onDelete();
+    } catch {
+      // The list reports its own failure; the row comes back below.
+    }
     // A list that keeps the row (a failed delete) gets it back.
     window.setTimeout(() => {
       if (!row.isConnected) return;
@@ -158,6 +216,38 @@ export function SwipeRow({
     }, 400);
   }
 
+  /**
+   * 刪除 from a full swipe, the revealed button or the trash button. With `confirmDelete` it asks
+   * first and the row stays: a full swipe snaps it closed, a revealed 刪除 stays revealed.
+   */
+  async function remove(from: "swipe" | "button" | "trash") {
+    if (leaving || asking) return;
+    if (!confirmDelete) return void leave();
+    if (from === "swipe") close();
+    setAsking(true);
+    let deleted = false;
+    try {
+      deleted = await confirmDelete();
+    } catch {
+      deleted = false;
+    }
+    if (!mounted.current) return;
+    setAsking(false);
+    if (deleted) await leave();
+    else close();
+  }
+
+  /**
+   * A dialog returns focus to the 刪除 it opened from; once the row has closed that button is
+   * hidden, so focus goes to the row instead.
+   */
+  function hiddenFocus() {
+    if (open || asking) return;
+    content.current
+      ?.querySelector<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]')
+      ?.focus();
+  }
+
   function onDragEnd(_: PointerEvent, info: PanInfo) {
     const where = settle({
       offset: x.get(),
@@ -165,7 +255,7 @@ export function SwipeRow({
       open: openWidth,
       full: fullAt(),
     });
-    if (where === "commit") return void remove();
+    if (where === "commit") return void remove("swipe");
     setOpen(where === "open");
     to(where === "open" ? -openWidth : 0);
     if (where === "open")
@@ -176,9 +266,10 @@ export function SwipeRow({
   // In 編輯 the check circle (16 px padding and 24 px) comes before the row's own padding.
   const separatorStart = inset + (selecting ? 40 : 0);
   return (
-    <li ref={self} className="group/swipe relative overflow-hidden">
+    // `clip`, not `hidden`: nothing can scroll the row sideways (a scrollIntoView, a focus).
+    <li ref={self} className="group/swipe relative overflow-clip">
       <m.div
-        drag={selecting || leaving ? false : "x"}
+        drag={selecting || leaving || asking ? false : "x"}
         dragControls={drag}
         dragListener={false}
         dragDirectionLock
@@ -194,17 +285,23 @@ export function SwipeRow({
         onPointerDown={(event) => {
           moved.current = false;
           // Touch only: a mouse selects text and clicks; its delete is the trash button.
-          if (event.pointerType === "touch" && !selecting) drag.start(event);
+          if (event.pointerType === "touch" && !selecting && !asking) drag.start(event);
         }}
         onClickCapture={(event) => {
-          // A swipe is not a tap; in 編輯 a tap selects; an open row closes first.
-          if (moved.current || open || selecting) {
-            event.preventDefault();
-            event.stopPropagation();
-            moved.current = false;
-            if (open) close();
-            else if (selecting) onSelectedChange?.(!selected);
-          }
+          const intent = tapIntent({
+            moved: moved.current,
+            open,
+            selecting,
+            onAction: Boolean(
+              event.target instanceof Node && actionsRef.current?.contains(event.target),
+            ),
+          });
+          moved.current = false;
+          if (intent === "pass") return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (intent === "close") close();
+          else if (intent === "select") onSelectedChange?.(!selected);
         }}
         className={cn(
           "relative flex touch-pan-y items-stretch bg-card",
@@ -215,7 +312,12 @@ export function SwipeRow({
       >
         {/* The actions ride on the row's trailing edge, so they grow as it moves (transform
             only); the row's clip hides them while closed. */}
-        <div aria-hidden={!open} className="absolute inset-y-0 left-full flex w-[200%]">
+        <div
+          ref={actionsRef}
+          aria-hidden={!open}
+          onFocus={hiddenFocus}
+          className="absolute inset-y-0 left-full flex w-[200%]"
+        >
           {actions.map((action) => (
             <button
               key={action.label}
@@ -237,7 +339,7 @@ export function SwipeRow({
           <button
             type="button"
             tabIndex={open ? 0 : -1}
-            onClick={() => void remove()}
+            onClick={() => void remove("button")}
             className={cn(
               "flex flex-1 items-center bg-destructive text-[15px] font-medium text-white transition-transform duration-200 ease-out motion-reduce:transition-none",
             )}
@@ -283,7 +385,9 @@ export function SwipeRow({
             </label>
           </span>
         )}
-        <div className="min-w-0 flex-1">{children}</div>
+        <div ref={content} className="min-w-0 flex-1">
+          {children}
+        </div>
         {!selecting && (
           // Touch screens keep it for screen readers and keyboards (shown when focused).
           <span className="flex shrink-0 items-center pr-2 pointer-coarse:not-focus-within:sr-only">
@@ -293,7 +397,7 @@ export function SwipeRow({
                   type="button"
                   data-delete
                   aria-label={label}
-                  onClick={() => void remove()}
+                  onClick={() => void remove("trash")}
                   className="grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-focus-within/swipe:opacity-100 group-hover/swipe:opacity-100 hover:bg-muted hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <Trash2 className="size-4" aria-hidden />

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { settle } from "../src/swipe-row";
+import { settle, tapIntent } from "../src/swipe-row";
 
 const at = (offset: number, velocity = 0) => settle({ offset, velocity, open: 88, full: 225 });
 
@@ -14,4 +14,14 @@ test("a swipe settles the way iOS Mail does", () => {
   expect(at(-225)).toBe("commit");
   expect(at(-120, -2400)).toBe("commit");
   expect(at(-60, -2400)).toBe("open");
+});
+
+test("a tap on a revealed button reaches it; elsewhere on an open row it only closes", () => {
+  const tap = (state: Partial<Parameters<typeof tapIntent>[0]>) =>
+    tapIntent({ moved: false, open: false, selecting: false, onAction: false, ...state });
+  expect(tap({ open: true, onAction: true })).toBe("pass");
+  expect(tap({ open: true })).toBe("close");
+  expect(tap({ moved: true, open: true, onAction: true })).toBe("swallow");
+  expect(tap({ selecting: true })).toBe("select");
+  expect(tap({})).toBe("pass");
 });
