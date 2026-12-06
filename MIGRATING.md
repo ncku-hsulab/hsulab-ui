@@ -1,0 +1,135 @@
+# Moving an app onto @ncku-hsulab/ui
+
+Portal's dashboard moved first (portal branch `ui-lib`): its own copies of these components are
+deleted and every import points at the package. This file is the checklist for the website's
+workspace (`website/src/features/workspace`, routes under `src/routes/workspace`), which still has
+its own versions. The public website does not use the package.
+
+Owner decisions that apply (2026-12-06): Portal's style wins; the website's current list item
+goes. The workspace keeps the iOS scroll bounce, uses Portal's rows, and gets the same nav
+module, tab bar and title bar. No duplicate components may remain after the move.
+
+## 1. Install
+
+- `.npmrc` (see README), then `bun add @ncku-hsulab/ui@<version> --exact`.
+- CI: `permissions: packages: read` on every job that runs `bun install`, and
+  `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` on that step. The package must list the
+  website repo under **Manage Actions access**.
+- Dockerfile: `RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN bun install
+  --frozen-lockfile`; the workflow passes `secrets: node_auth_token=${{ secrets.GITHUB_TOKEN }}`
+  to `docker/build-push-action`. Copy `.npmrc` before the install; it holds no token.
+- Peers are already in the website at matching versions (React 19.3, Motion 13.4.4, Radix 1.6.7,
+  Tailwind 4.3.3). TypeScript 7 reads the package's `.d.ts` without changes.
+
+## 2. CSS
+
+`src/features/workspace/styles/admin.css` keeps only what the workspace adds:
+
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@ncku-hsulab/ui/styles.css";
+```
+
+- Drop the duplicated `:root` tokens, `@theme inline`, `group-surface`, `no-scrollbar`, the
+  dialog rules (`styles/dialog.css`) and keyboard rules; the package has them. Compare values
+  first: anything the website changed on purpose goes into the package, not back into the app.
+- **Overscroll.** Remove `html, body { overscroll-behavior: none }` from admin.css. The package's
+  base sets the document to `none` (the page itself never moves) while the `AppShell` scroll area
+  is `overscroll-y-contain`, which keeps iOS's rubber band inside the content. That is the bounce
+  the owner wants kept.
+- **Font.** The package's `--font-sans` is the system stack (SF / PingFang TC). The workspace now
+  uses DM Sans. DESIGN.md §4.2 calls for the system font in signed-in apps; drop the override
+  unless the owner decides otherwise (an open decision, listed in the release report).
+- Keep the workspace stylesheet linked only from the `/workspace` route so Tailwind's preflight
+  never reaches the public site.
+
+## 3. Motion
+
+Wrap the workspace layout in `<LazyMotion features={MotionFeatures} strict>`
+(`@ncku-hsulab/ui/lib/motion-features`). Every `motion.*` in workspace code becomes `m.*`.
+
+## 4. Navigation driver (TanStack Router)
+
+Portal uses the package's default driver, which owns the History API. TanStack Router owns
+history on the website, so the workspace installs its own driver once, in the workspace layout,
+and reports each change:
+
+```ts
+import {
+  installNavigation, reportNavigation, takeAppBack, markAppBack, classifyTraverse,
+} from "@ncku-hsulab/ui/navigation/history";
+
+installNavigation({
+  push: (url, state) => void router.navigate({ href: url, state }),
+  replace: (url, state) => void router.navigate({ href: url, state, replace: true }),
+  back: () => { markAppBack(); router.history.back(); },
+  previousIs: (url) => /* the router's previous location href */ === url,
+  entryKey: () => router.state.location.state.__TSR_key ?? router.state.location.href,
+  entryState: () => router.state.location.state ?? null,
+});
+
+router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
+  // push / replace / traverse from the router's history action; for a traverse, classifyTraverse
+  // decides whether the app animates (not when iOS's own swipe-back already did: no double
+  // animation) and the direction. takeAppBack() says the app's ‹ started it.
+  reportNavigation(kind, animate, direction);
+});
+```
+
+Then:
+
+- Delete `features/workspace/lib/route-motion.ts` and the router's `defaultViewTransition`: the
+  package's `view-transition` plays the push/pop from `useNavigationMotion()`, one system for both
+  apps. Do not keep native View Transitions alongside it on the same elements.
+- Scroll memory comes with the driver (`startScrollMemory` runs in `installNavigation`); turn off
+  TanStack's `scrollRestoration` for workspace routes so two systems never move the same scroller.
+- `navigation/link` (`AppLink`) calls `pushUrl`; inside the workspace use it, or keep TanStack's
+  `<Link>` and let the driver report. Either way, rapid taps, back during a transition and iOS
+  swipe-back must never leave a blank or half-filled screen (DESIGN.md §11).
+
+## 5. Shell, bars and tabs
+
+- `workspace-shell.tsx` → `AppShell` (`sidebar`, `topBar` = `PhoneNavBar`, `tabBar`), as Portal's
+  `app/components/app-shell.tsx` does. `sidebar.tsx` stays the website's (its own nav tree).
+- `mobile-tab-bar.tsx` → `TabBar` + `MoreSheet` from `@ncku-hsulab/ui/tab-bar`, with
+  `pickTabs`/`tabsToSave` from `tab-model`. The four tabs are stored per person in the database
+  (Portal: `User.workspaceTabs String[]`, `[]` = default order). Add the same column to the
+  website's member table and a server function to save it (validate against the routes that
+  person may open). Read it during SSR, in the workspace layout's loader, so the bar is right at
+  first paint — never a default bar that changes after hydration. Long-press a tab opens editing.
+- `PageHeader` everywhere a page has a title; actions go in `actions` as `NavAddButton` (＋,
+  「新增…」 named for what it adds) and `NavMoreMenu` (⋯). No FAB, no text buttons in the header.
+- `list-toolbar.tsx` → `ListToolbar` (search on its own row, filter icon at its end with a count,
+  tokens only when a filter is on, scopes as a `Segmented` below).
+
+## 6. Components to replace (then delete the website copies)
+
+| Website file | Package module |
+| --- | --- |
+| `workspace/components/segmented.tsx` (17 users) | `segmented` |
+| `workspace/components/list-toolbar.tsx` | `list-toolbar` |
+| `workspace/components/drill-list.tsx`, `settings-stack.tsx` | `drill-list`, `list`, `settings-page` |
+| `workspace/components/page-layout.tsx`, `section-workspace.tsx` | `page-layout`, `section-layout`, `split-panes` |
+| `workspace/components/hold-button.tsx` | `hold-button` |
+| `workspace/components/status-badge.tsx` | `status-badge` / `status-text` |
+| `workspace/components/confirm.tsx`, `deletion-wizard.tsx` | `confirm-dialog`, `deletion-review`, `flow-dialog` |
+| `workspace/components/view-transition.tsx`, `route-view.tsx` | `view-transition` |
+| `workspace/components/workspace-toaster.tsx` | `sonner` |
+| `components/focus-screen.tsx` | `focus-screen` |
+| `components/ui/*` (alert-dialog, button, dialog, dropdown-menu, input, label, popover, select, sheet, skeleton, sonner, switch, textarea, tooltip, auto-load-row) | same names in the package |
+
+`components/ui/command.tsx`, `radio-group.tsx` and `tabs.tsx` have no package version: check each
+use; a segmented choice becomes `Segmented`, a list of options becomes `choice-rows`. Anything
+the website still needs after that and Portal could use moves into the package first.
+
+Rows: every workspace list uses `List`/`Section`/`Row` (or `SwipeRow` where a row can be deleted)
+— the website's current list item is gone. The news list (實驗室公告) follows Portal's announcement
+rows: title, one or two lines of excerpt, the time; author and category only in the detail.
+
+## 7. Check
+
+`bun run check`, `bun run build` (server-only imports must not reach the client bundle), the
+node tests, and the browser walk in DESIGN.md §11 at 375 (touch), 820, 1180 and 1440: rapid taps,
+back, interrupted transitions, swipe rows, the tab bar at first paint (SSR, JavaScript off too),
+the scroll indicator under sticky bars, ⓘ within 1 px of the title's centre.
