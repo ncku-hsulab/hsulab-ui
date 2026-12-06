@@ -127,6 +127,22 @@
     outline-offset: var(--focus-offset, -2px);
   }
 }
+/* A row inside a rounded group, which clips its overflow: while focused the row takes the
+   group's corner radius, so the line never runs into the clipped corners. */
+@utility focus-inset-row {
+  &:focus-visible {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: -2px;
+    border-radius: 20px;
+  }
+}
+@utility focus-inset-row-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: -2px;
+    border-radius: 20px;
+  }
+}
 /* On a filled accent or danger control: a light line set in from the edge, which reads on
    the fill. Combine with focus-inset. */
 @utility focus-on-fill {
