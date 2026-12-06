@@ -1,0 +1,192 @@
+import { CircleAlert, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { cn } from "./lib/utils.js";
+import {
+  createPendingGate,
+  LOADING_DELAY_MS,
+  LOADING_MIN_MS,
+  placeholderVisible,
+  type PendingGate,
+  type PendingPhase,
+} from "./lib/pending.js";
+import { clampRows } from "./skeleton.js";
+
+export {
+  INTENT_HOVER_MS,
+  LOADING_DELAY_MS,
+  LOADING_MIN_MS,
+  type PendingPhase,
+} from "./lib/pending.js";
+
+/*
+ * Loading like an app (DESIGN.md §6.1):
+ *
+ * - A page seen before shows its last content at once (the app's in-memory cache) and refreshes
+ *   in place; nothing here shows for that.
+ * - A cold load shows the page's real frame (header, toolbar) at once, and its body's
+ *   placeholder only if the load takes longer than LOADING_DELAY_MS. A placeholder that appeared
+ *   stays at least LOADING_MIN_MS, then the content fades in over it.
+ * - Sign-in and ceremony screens never get a list placeholder: `PendingIndicator`.
+ */
+
+/**
+ * The placeholder phase for a pending load: `waiting` (show nothing yet), `shown`, `holding`
+ * (done, but the placeholder stays its minimum) or `idle`. Starts `idle` on the server and on
+ * the first client render, so server HTML never carries a placeholder.
+ */
+export function usePendingPhase(
+  pending: boolean,
+  { delay = LOADING_DELAY_MS, minimum = LOADING_MIN_MS } = {},
+): PendingPhase {
+  const [phase, setPhase] = useState<PendingPhase>("idle");
+  const gate = useRef<PendingGate | null>(null);
+  useEffect(() => {
+    const own = createPendingGate({ delay, minimum, onChange: setPhase });
+    gate.current = own;
+    return () => {
+      own.dispose();
+      gate.current = null;
+      setPhase("idle");
+    };
+  }, [delay, minimum]);
+  useEffect(() => {
+    gate.current?.set(pending);
+  }, [pending, delay, minimum]);
+  return phase;
+}
+
+/** Whether a placeholder (or an indicator) for `pending` should be on screen now. */
+export function useDelayedPending(
+  pending: boolean,
+  options?: { delay?: number; minimum?: number },
+) {
+  return placeholderVisible(usePendingPhase(pending, options));
+}
+
+/** Last known counts, in memory for this page load only (never stored: DESIGN.md §6.1). */
+const counts = new Map<string, number>();
+
+/**
+ * How many placeholder rows to draw: `count` when known (it is remembered), else the count last
+ * seen under `key` in this session, else `fallback`.
+ */
+export function useRememberedCount(key: string, count: number | undefined, fallback = 3) {
+  if (count !== undefined) counts.set(key, count);
+  return clampRows(count ?? counts.get(key) ?? fallback);
+}
+
+export type PageStatus = "loading" | "error" | "ready";
+
+/**
+ * A page body's state: the content when ready; while a cold load is pending, nothing for
+ * LOADING_DELAY_MS and then `skeleton` (shaped like this page's body) for at least
+ * LOADING_MIN_MS; on error, one row with what happened and 再試一次 (DESIGN.md §6, level 3).
+ *
+ *   <PageHeader title="Passkey" />                       // the real frame, not inside
+ *   <PageState status={r.status} message={…} onRetry={retry}
+ *     skeleton={<ListSkeleton rows={useRememberedCount("passkeys", n)} variant="navigation" />}>
+ *     {r.status === "ready" && <Passkeys list={r.value} />}
+ *   </PageState>
+ *
+ * Children render only when `status` is "ready" (pass them conditionally). Data already in the
+ * cache is "ready" on the first render: no placeholder, no fade.
+ */
+export function PageState({
+  status,
+  skeleton,
+  message,
+  onRetry,
+  label = "正在讀取",
+  children,
+  className,
+}: {
+  status: PageStatus;
+  /** This page's body as a placeholder: `ListSkeleton`, `StatSkeleton`, `DetailHeaderSkeleton`… */
+  skeleton: ReactNode;
+  /** The error line; defaults to a plain one. */
+  message?: string;
+  /** Offered on error. Omit only when the page recovers on its own. */
+  onRetry?: () => void;
+  /** Read by screen readers while loading. */
+  label?: string;
+  children?: ReactNode;
+  className?: string;
+}) {
+  const phase = usePendingPhase(status === "loading");
+  // Content that replaces a placeholder fades in; content that was there at once does not.
+  const [replaced, setReplaced] = useState(false);
+  const showing = placeholderVisible(phase);
+  if (showing && !replaced) setReplaced(true);
+  if (status === "error") return <LoadError message={message} onRetry={onRetry} />;
+  if (status === "loading" || showing)
+    return (
+      <div aria-busy="true" className={cn("relative", className)}>
+        <output className="sr-only">{label}</output>
+        {showing && <div className="hsl-fade">{skeleton}</div>}
+      </div>
+    );
+  return <div className={cn(replaced && "hsl-fade", className)}>{children}</div>;
+}
+
+/** A load that failed (§6 level 3): one line in the content area and one action. */
+export function LoadError({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex min-h-12 items-center gap-3 bg-card px-4 py-2.5 group-surface"
+    >
+      <CircleAlert className="size-[18px] shrink-0 text-destructive" aria-hidden />
+      <p className="min-w-0 flex-1 text-[15px] leading-[1.35]">
+        {message ?? "目前無法讀取，請稍後再試。"}
+      </p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="-mr-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+        >
+          再試一次
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The only loading mark on sign-in, SSO and ceremony screens (and in buttons): a small spinner
+ * in a space that is always reserved, so nothing moves. It appears only when `pending` lasts
+ * past LOADING_DELAY_MS, and stays at least LOADING_MIN_MS.
+ */
+export function PendingIndicator({
+  pending,
+  label = "處理中",
+  className,
+}: {
+  pending: boolean;
+  label?: string;
+  className?: string;
+}) {
+  const visible = useDelayedPending(pending);
+  return (
+    <span className={cn("inline-grid size-4 shrink-0 place-items-center", className)}>
+      {visible && (
+        <output aria-label={label} className="contents">
+          <Loader2
+            aria-hidden
+            className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+          />
+        </output>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A Suspense fallback (a page's code still downloading) that shows `children` only after
+ * LOADING_DELAY_MS. Suspense removes a fallback as soon as the code arrives, so the minimum
+ * cannot apply here; a router's own pending settings (pendingMs / pendingMinMs) can.
+ */
+export function DelayedFallback({ children }: { children: ReactNode }) {
+  const visible = useDelayedPending(true, { minimum: 0 });
+  return <div aria-busy="true">{visible && <div className="hsl-fade">{children}</div>}</div>;
+}

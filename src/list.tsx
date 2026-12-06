@@ -1,5 +1,4 @@
 import { Check, ChevronRight, Copy, Loader2, type LucideIcon } from "lucide-react";
-import { m, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Switch } from "./switch.js";
@@ -7,6 +6,9 @@ import { AppLink } from "./navigation/link.js";
 import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
 import { row, sectionGap, type } from "./tokens.js";
+import { ValueText } from "./value-text.js";
+import { useIntentPrefetch } from "./prefetch.js";
+import { hasSelectionIn, isIdentifier, type TruncateMode } from "./lib/truncate.js";
 
 /*
  * The list family (docs/UI-PATTERNS.md §3), SwiftUI style:
@@ -166,13 +168,19 @@ type RowProps = {
   info?: ReactNode;
   /** Small chips right after the label (a state, a role). */
   badges?: ReactNode;
-  /** A short second line under the label. */
+  /** A short second line under the label: one line, cut at its end (`detailLines` for two). */
   detail?: ReactNode;
+  /** Lines the second line may take before it is cut (default 1). */
+  detailLines?: 1 | 2;
+  /** One line, never wrapped: cut at its end, or in its middle for identifiers. */
   value?: ReactNode;
+  /** How a long value is cut: `auto` cuts identifiers (URL, email, path, token) in the middle. */
+  truncate?: TruncateMode;
   tone?: RowTone;
   /**
-   * Phones put a long value under the label instead of squeezing it: `"auto"` does so for text
-   * values longer than a few words; `true` always; `false` never.
+   * A long value moves under the label (still one line) when the row is too narrow to give it
+   * a sensible width: `"auto"` does so for string values longer than a few words in rows under
+   * 28rem wide (a container query, so split panes count too); `true` always; `false` never.
    */
   stack?: "auto" | boolean;
   /** Mono value (an address, an ID). */
@@ -197,12 +205,10 @@ type RowProps = {
   external?: boolean;
   /** `div` inside a list that already draws the `li` (VirtualList). */
   as?: "li" | "div";
-  /** Rises in once on a first load (lists); `index` staggers it. */
+  /** Rises in once on mount (CSS, so it plays from server HTML too); `index` staggers it. */
   appear?: boolean;
   index?: number;
 };
-
-const LONG_VALUE = 16;
 
 /**
  * The one row every variant draws: leading · label (ⓘ, chips, second line) · value · trailing
@@ -216,7 +222,9 @@ export function Row({
   info,
   badges,
   detail,
+  detailLines = 1,
   value,
+  truncate = "auto",
   tone = "default",
   stack = "auto",
   mono,
@@ -236,13 +244,14 @@ export function Row({
   appear = false,
   index = 0,
 }: RowProps) {
-  const reduced = useReducedMotion();
+  // In-app pages load ahead on press, or on a hover or focus that stays (DESIGN.md §6.1).
+  const intent = useIntentPrefetch(
+    href !== undefined && !external && !onNavigate ? href : undefined,
+  );
   const showChevron = chevron ?? (href !== undefined && !external);
   const hasValue = value !== undefined && value !== null && value !== false;
-  const stacked =
-    hasValue &&
-    (stack === true ||
-      (stack === "auto" && typeof value === "string" && [...value].length > LONG_VALUE));
+  const stacked = hasValue && isLongValue(value, stack);
+  const interactive = href !== undefined || onClick !== undefined;
   const labelText = typeof label === "string" ? label : "這一列";
   const body = (
     <>
@@ -271,14 +280,19 @@ export function Row({
         <span
           className={cn(
             "flex min-w-0 flex-1 items-center gap-3",
-            stacked && "max-sm:flex-wrap max-sm:gap-y-0.5",
+            stacked && (stack === true ? "flex-wrap gap-y-0.5" : stackBelow),
           )}
         >
-          <span className={cn("min-w-0 flex-1", stacked && "max-sm:basis-full")}>
+          <span
+            className={cn(
+              "min-w-0 flex-1",
+              stacked && (stack === true ? "basis-full" : stackBasis),
+            )}
+          >
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
                 className={cn(
-                  "min-w-0 break-words",
+                  "line-clamp-2 min-w-0 break-words",
                   type.rowLabel,
                   destructive ? "text-destructive" : action ? "text-link" : "text-foreground",
                   (disabled || muted) && "text-muted-foreground",
@@ -289,25 +303,29 @@ export function Row({
               </span>
               {badges}
             </span>
-            {detail && (
-              <span className={cn("mt-0.5 block [overflow-wrap:anywhere]", type.secondary)}>
-                {detail}
-              </span>
-            )}
+            {detail && <Detail lines={detailLines}>{detail}</Detail>}
           </span>
           {hasValue && (
             <span
               className={cn(
-                "min-w-0 shrink-0 text-right",
+                "flex min-w-0 justify-end",
                 type.rowLabel,
                 toneClass[tone],
-                mono && "font-mono text-[13px]",
                 stacked
-                  ? "max-sm:basis-full max-sm:text-left max-sm:[overflow-wrap:anywhere] sm:max-w-[55%] sm:truncate"
-                  : "max-w-[55%] truncate",
+                  ? stack === true
+                    ? "basis-full justify-start"
+                    : "max-w-[50%] shrink-0 @max-md:max-w-none @max-md:basis-full @max-md:justify-start"
+                  : "max-w-[50%] shrink-0",
               )}
             >
-              {value}
+              <ValueText
+                truncate={truncate}
+                mono={mono}
+                reveal={!interactive}
+                label={typeof label === "string" ? label : undefined}
+              >
+                {value}
+              </ValueText>
             </span>
           )}
         </span>
@@ -317,7 +335,7 @@ export function Row({
             aria-label="處理中"
           />
         )}
-        {trailing}
+        {trailing && <span className="flex shrink-0 items-center">{trailing}</span>}
         {showChevron && (
           <ChevronRight className="-mr-1 size-4 shrink-0 text-muted-foreground/70" aria-hidden />
         )}
@@ -325,6 +343,10 @@ export function Row({
     </>
   );
   const rowClass = cn("group flex w-full items-center gap-3 text-left", row.pad);
+  // Selecting a value inside a row (a drag, a long press) is not a tap on the row.
+  const unlessSelecting = (event: React.MouseEvent<HTMLElement>) => {
+    if (hasSelectionIn(event.currentTarget)) event.preventDefault();
+  };
   let content: ReactNode;
   if (href !== undefined)
     content = external ? (
@@ -332,6 +354,8 @@ export function Row({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
+        draggable={false}
+        onClick={unlessSelecting}
         data-tour={tour}
         className={cn(rowClass, row.interactive)}
       >
@@ -341,6 +365,11 @@ export function Row({
       <AppLink
         href={href}
         onNavigate={onNavigate}
+        {...intent}
+        // A click that ends a text selection (a drag over a value) does not navigate; dragging
+        // across the row selects instead of dragging the link.
+        onClick={unlessSelecting}
+        draggable={false}
         data-tour={tour}
         aria-disabled={disabled || undefined}
         className={cn(rowClass, row.interactive)}
@@ -352,7 +381,10 @@ export function Row({
     content = (
       <button
         type="button"
-        onClick={onClick}
+        onClick={(event) => {
+          if (hasSelectionIn(event.currentTarget)) return;
+          onClick();
+        }}
         disabled={disabled || busy}
         data-tour={tour}
         className={cn(rowClass, row.interactive, "disabled:cursor-default")}
@@ -366,15 +398,49 @@ export function Row({
         {body}
       </div>
     );
-  const Item = as === "div" ? m.div : m.li;
+  const Item = as === "div" ? "div" : "li";
   return (
     <Item
-      initial={reduced || !appear ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay: Math.min(index, 8) * 0.035, ease: [0.22, 1, 0.36, 1] }}
+      className={cn("@container", appear && "hsl-rise")}
+      style={
+        appear && index > 0
+          ? ({ "--hsl-delay": `${Math.min(index, 8) * 35}ms` } as React.CSSProperties)
+          : undefined
+      }
     >
       {content}
     </Item>
+  );
+}
+
+/** Row values longer than this move under the label in narrow rows (`stack="auto"`). */
+const LONG_VALUE = 16;
+
+function isLongValue(value: ReactNode, stack: "auto" | boolean): boolean {
+  if (stack !== "auto") return stack;
+  return typeof value === "string" && [...value].length > LONG_VALUE;
+}
+
+/** In rows under 28rem (container query): the value takes its own line under the label. */
+const stackBelow = "@max-md:flex-wrap @max-md:gap-y-0.5";
+const stackBasis = "@max-md:basis-full";
+
+/**
+ * A row's second line: data, so selectable; one line by default, cut at its end, two with
+ * `lines={2}`. A long unbroken token is cut, never pushed onto a hidden line without an ellipsis.
+ */
+export function Detail({ children, lines = 1 }: { children: ReactNode; lines?: 1 | 2 }) {
+  return (
+    <span
+      data-selectable
+      className={cn(
+        "mt-0.5 block [overflow-wrap:anywhere]",
+        lines === 1 ? "line-clamp-1" : "line-clamp-2",
+        type.secondary,
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -411,7 +477,12 @@ export function ActionRow({
   return <Row {...props} destructive={destructive} action={!destructive} />;
 }
 
-/** A value to copy: the whole row copies, with one confirmation (✓ 已複製) everywhere. */
+/**
+ * A value to copy, with one confirmation (✓ 已複製) everywhere. A short value sits at the row's
+ * end; a long one or an identifier (a URL, a token, an address) is the row's main content, so
+ * it takes its own line under the label: one mono line cut in the middle, the copy button at
+ * its end (`stack`). The value is selectable; selecting it copies all of it.
+ */
 export function CopyRow({
   label,
   value,
@@ -420,6 +491,7 @@ export function CopyRow({
   icon,
   info,
   detail,
+  stack = "auto",
 }: {
   label: ReactNode;
   /** What is copied. */
@@ -430,6 +502,8 @@ export function CopyRow({
   icon?: LucideIcon;
   info?: ReactNode;
   detail?: ReactNode;
+  /** Under the label (`true`), at the end (`false`), or by length and shape (`"auto"`). */
+  stack?: "auto" | boolean;
 }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -439,42 +513,48 @@ export function CopyRow({
   }, [copied]);
   const name = typeof label === "string" ? label : "內容";
   const Mark = copied ? Check : Copy;
+  const below = stack === "auto" ? [...value].length > LONG_VALUE || isIdentifier(value) : stack;
+  const shown = (
+    <ValueText
+      truncate={display === undefined ? "auto" : "end"}
+      mono={mono}
+      reveal={false}
+      className={cn(!mono && type.rowLabel, !below && "text-muted-foreground")}
+    >
+      {display ?? value}
+    </ValueText>
+  );
+  const copyButton = (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard.writeText(value).then(
+          () => setCopied(true),
+          () => toast.error("無法複製，請長按選取。"),
+        )
+      }
+      aria-label={copied ? `已複製${name}` : `複製${name}`}
+      title={copied ? "已複製" : "複製"}
+      className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
+    >
+      <Mark className={cn("size-4", copied && "text-success")} aria-hidden />
+    </button>
+  );
   return (
-    <li>
+    <li className="@container">
       <div className={cn("group relative flex w-full items-center gap-3", row.pad)}>
         {icon && <RowIcon icon={icon} />}
-        <span className={cn(row.body, "max-sm:flex-wrap max-sm:gap-y-0.5")}>
-          <span className="min-w-0 flex-1 max-sm:basis-full">
-            <span className={cn("block", type.rowLabel)}>
+        <span className={row.body}>
+          <span className="min-w-0 flex-1">
+            <span className={cn("line-clamp-2 block break-words", type.rowLabel)}>
               {label}
               {info && <InfoTip label={name}>{info}</InfoTip>}
             </span>
-            {detail && <span className={cn("mt-0.5 block", type.secondary)}>{detail}</span>}
+            {below && <span className="mt-0.5 flex min-w-0 text-muted-foreground">{shown}</span>}
+            {detail && <Detail>{detail}</Detail>}
           </span>
-          <button
-            type="button"
-            onClick={() =>
-              navigator.clipboard.writeText(value).then(
-                () => setCopied(true),
-                () => toast.error("無法複製，請長按選取。"),
-              )
-            }
-            aria-label={copied ? `已複製${name}` : `複製${name}`}
-            className="flex min-h-9 min-w-0 items-center gap-2 rounded-lg text-left text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none max-sm:basis-full sm:max-w-[60%]"
-          >
-            <span
-              className={cn(
-                "min-w-0 flex-1 [overflow-wrap:anywhere] sm:text-right",
-                mono ? "font-mono text-[13px]" : type.rowLabel,
-              )}
-            >
-              {display ?? value}
-            </span>
-            <Mark
-              className={cn("size-4 shrink-0", copied ? "text-success" : "opacity-70")}
-              aria-hidden
-            />
-          </button>
+          {!below && <span className="flex max-w-[50%] min-w-0 justify-end">{shown}</span>}
+          {copyButton}
           <output className="sr-only">{copied ? "已複製" : ""}</output>
         </span>
       </div>

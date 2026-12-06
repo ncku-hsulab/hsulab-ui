@@ -1,12 +1,12 @@
-import { CircleAlert, Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "./button.js";
-import { Skeleton } from "./skeleton.js";
+import { ListSkeleton } from "./skeleton.js";
+import { PageState } from "./loading.js";
 import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
-import { sectionSurface } from "./list.js";
 
 export { PageHeader, SectionCrumbs } from "./page-header.js";
+export { PageState, LoadError } from "./loading.js";
 
 /** One line and at most one action (docs/UI-PATTERNS.md §1e); detail sits behind an ⓘ. */
 export function EmptyState({
@@ -37,7 +37,11 @@ export function EmptyState({
   );
 }
 
-/** Loading skeleton or a load error with retry, for one resource. */
+/**
+ * @deprecated Use `PageState` (`./loading`) with a skeleton shaped like the page's body. Kept so
+ * apps move over page by page: it now follows the same timing (nothing for a fast load, a
+ * placeholder only after 300 ms, held at least 300 ms) and the same §6 error row.
+ */
 export function DataState({
   status,
   message,
@@ -49,37 +53,13 @@ export function DataState({
   onRetry: () => void;
   rows?: number;
 }) {
-  if (status === "loading")
-    return (
-      <output aria-label="正在讀取資料" className={cn("block", sectionSurface)}>
-        {Array.from({ length: rows }, (_, index) => (
-          <span key={index} className="flex items-center gap-3 px-4">
-            <Skeleton className="size-8 shrink-0 rounded-[9px]" />
-            <span className="grid min-h-14 flex-1 content-center gap-2 py-3 [span+span>&]:border-t [span+span>&]:border-border/60">
-              <Skeleton className="h-3.5 w-2/5" />
-              <Skeleton className="h-3 w-3/5" />
-            </span>
-          </span>
-        ))}
-      </output>
-    );
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-center rounded-2xl bg-destructive/[0.04] px-6 py-12 text-center"
-    >
-      <div className="mb-3 grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive">
-        <CircleAlert className="size-5" />
-      </div>
-      <p className="font-medium">目前無法顯示資料</p>
-      {message && (
-        <p className="mt-1 max-w-md text-sm text-pretty text-muted-foreground">{message}</p>
-      )}
-      <Button variant="outline" className="mt-5 rounded-full" onClick={onRetry}>
-        <RefreshCw />
-        再試一次
-      </Button>
-    </div>
+    <PageState
+      status={status}
+      message={message}
+      onRetry={onRetry}
+      skeleton={<ListSkeleton rows={rows} variant="navigation" />}
+    />
   );
 }
 

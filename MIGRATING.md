@@ -136,3 +136,220 @@ rows: title, one or two lines of excerpt, the time; author and category only in 
 node tests, and the browser walk in DESIGN.md §11 at 375 (touch), 820, 1180 and 1440: rapid taps,
 back, interrupted transitions, swipe rows, the tab bar at first paint (SSR, JavaScript off too),
 the scroll indicator under sticky bars, ⓘ within 1 px of the title's centre.
+
+---
+
+# Loading, rows and selection (branch `loading`, next release)
+
+DESIGN.md §4.7 (first paint), §4.8 (rows), §6.1 (loading) and §8 (selection) are the rules.
+This section is the adoption checklist for Portal and the website; apply it with the version
+that carries these changes.
+
+## What the package now does
+
+| Area | API | Notes |
+| --- | --- | --- |
+| Timing | `LOADING_DELAY_MS` = 300, `LOADING_MIN_MS` = 300, `INTENT_HOVER_MS` = 80 (`loading`, `lib/pending`) | Use these numbers in router config too; do not invent others. |
+| Page body | `PageState({ status, skeleton, message?, onRetry?, label? }, children)` (`loading`, re-exported from `page-layout`) | Children only when `status === "ready"`. Nothing for 300 ms, then `skeleton`, held ≥ 300 ms, then the content fades in (CSS, instant with reduced motion). Cached data is `ready` at once: no placeholder, no fade. Error = one §6 row + 再試一次 (`LoadError`). |
+| Placeholders | `ListSkeleton({ rows, variant, shape?, caption?, groups? })`, `RowSkeleton`, `StatSkeleton({ count, meter? })`, `DetailHeaderSkeleton({ leading })` (`skeleton`) | Built from `row.*` tokens, so they match the rows. Variants: `navigation` (icon · title · subtitle · ›), `profile` (avatar · two lines · ›), `value` (label · value), `two-line`, `toggle`, `plain`. Rows clamp to 1–8. New token `--placeholder` / `bg-placeholder`; `Skeleton` no longer pulses. |
+| Counts | `useRememberedCount(key, count, fallback)` | Last count seen this page load (memory only). |
+| Hooks | `usePendingPhase(pending)`, `useDelayedPending(pending)` | For anything custom (a calendar grid, a button). |
+| Ceremonies | `PendingIndicator({ pending, label })` | A reserved 16 px spot; spinner only after 300 ms. The only loading mark on sign-in/SSO/ceremony screens. |
+| Lazy code | `DelayedFallback` | Suspense fallback that shows its children after 300 ms (no minimum: Suspense removes it). |
+| Prefetch | `prefetch` module: `setPrefetch(fn)` (each app registers how it loads a page ahead), `prefetchUrl(url)`, `useIntentPrefetch(href)` (handlers: pointer down, touch start, Enter at once; mouse hover or keyboard focus after 80 ms) | Every in-app `Row`/`NavigationRow href` uses it (not with `onNavigate` or `external`). `AppLink` itself does not yet: the navigation rework owns `navigation/`; it should spread `useIntentPrefetch(href)` on `AppLink` so tabs, sidebar and crumbs prefetch too. |
+| `DataState` | deprecated | Same timing and error row as `PageState`, with a `navigation` skeleton. Replace page by page. |
+| First paint | `FocusScreen` and `Row appear` use CSS entrances (`hsl-focus-in`, `hsl-fade`, `hsl-rise`) that play from server HTML; never `opacity: 0` inline. | The `ViewTransition` "first page of a load is still" fix is commit `ea3812a`, carried by the navigation rework (reverted on this branch). |
+| Rows | `Row`: `truncate` (`auto`/`end`/`middle`), `detailLines` (1 default, 2); label clamps to 2 lines; values are one line; `stack="auto"` now uses a 28rem container query instead of the viewport; trailing controls never wrap. `CopyRow`: `stack` (`auto` puts long values and identifiers under the label as one mono line with the copy button). `ValueText` (`value-text`) for a cut value anywhere else; `Detail` for a row-style second line. | Middle cut keeps `@domain`, an extension or the last 8 characters. Selecting a cut value copies all of it. On a non-interactive row, tapping a cut value opens it in full with 複製. |
+| Selection | base.css: chrome stays unselectable; `p`, `td`, `dd`, `[role=alert]`, mono, `[data-selectable]` are selectable; row values and second lines are marked. `AppLink` and row buttons ignore a click that ends a text selection; row links are `draggable={false}` so dragging selects. | |
+
+## Portal (`portal/apps/dashboard`)
+
+**Query defaults** (`src/lib/query-client.ts`): keep `staleTime: 30_000`; set `gcTime: 60 * 60_000`
+(pages visited this session come back instantly; memory only; `queryClient.clear()` on sign-out
+already drops it). Mail bodies keep a short life: `gcTime: 5 * 60_000` on
+`["mailbox","message",id]`. Do not add a persister.
+
+**Prefetch.** In `Dashboard`, call `setPrefetch((url) => { const next = routeOf(url.split("?")[0]!);
+void prepareRouteData(next, canOpenRoute(next, me.roles)); void prepareRouteComponent(next); })`
+(and `setPrefetch(undefined)` on unmount). Rows then prefetch on their own. The shell's
+`warmLink` (`app/components/app-shell.tsx`) fires on every `pointerover` with no dwell: drop
+`onPointerOver` now (keep `onPointerDown`/`onFocusCapture` for the sidebar and tab bar), and
+remove `warmLink` entirely once `AppLink` spreads `useIntentPrefetch` (navigation rework). Fill the `route-data.ts` gaps: `/` also `["me","directory-settings"]`
+(the list waits for it); add `/admin`, `/announcements`, `/notifications`, `/security/tokens`,
+`/admin/tokens`, `/admin/system`, `/connect`, `/admin/connect`, `/account`,
+`/account/notifications`.
+
+**Shell states** (`app/app.tsx`):
+- `RoutePending` (three 80 px blocks at once): render the real `PageHeader` (title is known from
+  the route) at once and `<DelayedFallback>{routeSkeleton[route]}</DelayedFallback>` under it,
+  with `routeSkeleton` from the table below. Recovery screen: `PendingIndicator` only.
+- Session check (「正在確認登入狀態…」): the background only for 300 ms, then the `BrandMark` with
+  a `PendingIndicator`, no sentence. Guest/ceremony `Suspense fallback={null}` stay `null`.
+- `useResource` callers: replace `DataState` with `PageState` as listed. `refreshing` shows
+  nothing (level 0).
+
+**Per page** (skeleton = what to pass to `PageState`/`DelayedFallback`; N = `useRememberedCount`
+with the fallback given):
+
+| Route | File | Skeleton |
+| --- | --- | --- |
+| `/` | `features/apps/pages/apps-page.tsx:157` | toolbar real; `ListSkeleton variant="navigation" caption groups={3} rows={N\|4}` |
+| `/admin` | `features/overview/console-overview.tsx` (`overview/parts.tsx:113`) | per card: `ListSkeleton variant="value" rows={2–5}` inside the real card caption; grid stays |
+| `/status` (+ `cluster-view.tsx:35`, `incidents-view.tsx:103`, `service-view.tsx:94`) | `features/operations/pages/status-page.tsx:74` | tabs real; `ListSkeleton variant="two-line" caption groups={2} rows={N\|4}` with a dot-sized leading → `shape={{ leading: "none", detail: true, chevron: true }}`; service detail: `StatSkeleton count={2}` + `ListSkeleton variant="value"` |
+| `/cli` | `features/cli/cli-page.tsx` | static: no skeleton; the one row that waits renders when ready (no layout shift: it is last in its group) |
+| `/cli/devices` | `features/cli/cli-devices-page.tsx:85` | `ListSkeleton variant="navigation" rows={N\|2}` |
+| `/mailbox` | `features/mailbox/pages/mailbox-page.tsx:341` | list pane: `ListSkeleton variant="two-line" rows={8}` (replace the hand-made bars); reader: nothing (`PaneEmpty` until chosen) |
+| `/announcements` | `features/announcements/announcements-page.tsx:282` (list), `:245` (reader), `:159` (compose) | list `ListSkeleton variant="two-line" caption rows={N\|5}`; reader `DetailHeaderSkeleton leading="none"` + `ListSkeleton variant="value" rows={3}`; compose `ListSkeleton variant="value" rows={4}` |
+| `/account` (profile) | `features/account/pages/account-page.tsx` | none (uses `me`) |
+| `/account/notifications` | `features/notifications/settings-page.tsx:61` | `ListSkeleton variant="toggle" caption groups={3} rows={4}` |
+| `/account/nas` | `features/nas/account-page.tsx:35` | `ListSkeleton variant="value" rows={3}` + `ListSkeleton variant="navigation" caption rows={2}` |
+| `/notifications` | `features/notifications/inbox-page.tsx:334` (list), `:245` (item) | toolbar real; `ListSkeleton variant="navigation" rows={N\|8}`; item `ListSkeleton variant="value" rows={2}` |
+| `/security` | `features/account/pages/security-overview-page.tsx:81` | `ListSkeleton variant="navigation" caption groups={2} rows={3}` (replace the two 144 px blocks) |
+| `/security/passkeys` | `pages/passkeys-page.tsx:148` | `ListSkeleton variant="navigation" rows={N\|2}` |
+| `/security/authenticator` | `pages/authenticator-page.tsx:95` | `ListSkeleton variant="value" groups={2} rows={2}`; recovery: `PendingIndicator` |
+| `/security/linked` | `pages/linked-accounts-page.tsx:89` | `ListSkeleton variant="profile" rows={N\|2}` |
+| `/security/sessions` | `pages/sessions-page.tsx:101` | `ListSkeleton variant="navigation" caption groups={2} rows={N\|2}` |
+| `/security/tokens`, `/admin/tokens` | `features/access-tokens/tokens-page.tsx:161` | `ListSkeleton variant="navigation" caption rows={N\|3}` |
+| `/security/devices` | `features/connect/signing-devices/device-link-page.tsx:138`, `:302` | ceremony: real frame + `PendingIndicator`; drop the 「正在讀取…」 title and the `DataState rows=1` |
+| `/services/apps`, `/admin/apps` | `features/catalog/catalog-page.tsx:310`, `:459`; `entry-screen.tsx:206` | list `ListSkeleton variant="navigation" caption groups={3} rows={N\|4}`; entry `DetailHeaderSkeleton leading="icon"` + `ListSkeleton variant="value" rows={3}` |
+| `/admin/users` | `features/users/pages/users-page.tsx:217`; detail `users/components/user-screen.tsx:123` | `ListSkeleton variant="profile" rows={N\|8}`; detail `DetailHeaderSkeleton leading="avatar"` + `ListSkeleton variant="value" groups={2} rows={3}`; `automation-account.tsx:50` same as detail |
+| `/connect`, `/admin/connect` | `features/connect/connect-gate.tsx:18`, `machines/list.tsx:61` | gate: tabs real + `ListSkeleton variant="navigation" rows={N\|3}`; one placeholder, not gate then list; enroll/approve: ceremony |
+| `/admin/mailboxes` | `features/mailbox-admin/pages/mailbox-admin-page.tsx:44` | `ListSkeleton variant="navigation" rows={N\|5}` |
+| `/admin/system` | `features/operations/pages/system-page.tsx:253`, `:279`; `roles-view.tsx:46,129`; `sign-in-protection-view.tsx:56` | replace the 「正在檢查…」/「正在讀取…」 rows with `ListSkeleton variant="value" caption rows={3}`; sub-pages `ListSkeleton variant="navigation"` / `"value"` |
+| `/admin/nas` | `features/nas/admin-page.tsx:55`, `admin-settings.tsx:204` | `ListSkeleton variant="profile" rows={N\|5}`; settings `ListSkeleton variant="value" rows={3}` |
+| `/admin/sync` | `features/operations/pages/sync-page.tsx:100`, `sync/github-people.tsx:23` | `ListSkeleton variant="value" caption groups={2} rows={3}`; people `ListSkeleton variant="profile" rows={N\|8}` |
+| `/admin/audit` | `features/operations/pages/audit-page.tsx:76`; `audit/activity.tsx:39` | `ListSkeleton variant="two-line" rows={8}` |
+| `/docs` | `features/docs/docs-section.tsx` | static: Suspense only |
+| route history, externals | `features/app-routes/components/route-history.tsx:214`, `externals-pages.tsx:217,557,810` | `ListSkeleton variant="two-line" rows={3}`; externals `variant="profile"` |
+| entry activity | `features/catalog/entry-activity.tsx:95` | `ListSkeleton variant="two-line" rows={N\|5}` |
+| machine picker | `features/app-routes/components/machine-picker.tsx:116` | `ListSkeleton variant="navigation" rows={2}` (replace the 96 px block) |
+
+Sign-in, guest sign-in, guest link, reauth and every `FocusScreen`/`Ceremony`: no list
+skeleton; existing in-button `Loader2`s become `PendingIndicator` (or `useDelayedPending` on the
+button's spinner) so a fast request never flashes a spinner.
+
+## Website workspace
+
+The website has no TanStack Query; the router's loader cache is the session cache.
+
+**Router** (`src/router.tsx`):
+
+```ts
+createRouter({
+  routeTree,
+  scrollRestoration: …,              // unchanged
+  defaultPreload: "intent",          // hover/focus/touch on <Link>
+  defaultPreloadDelay: 80,           // INTENT_HOVER_MS
+  defaultPreloadStaleTime: 30_000,   // a preload counts as fresh for a click soon after
+  defaultStaleTime: 30_000,          // revisits show the cached page, reload in the background
+  defaultGcTime: 30 * 60_000,        // was 0; memory only
+  defaultPendingMs: 300,             // LOADING_DELAY_MS
+  defaultPendingMinMs: 300,          // LOADING_MIN_MS
+  defaultPendingComponent: WorkspacePending, // see below
+});
+```
+
+- Next to `installNavigation` (`features/workspace/lib/navigation-driver.ts`):
+  `setPrefetch((url) => void router.preloadRoute({ href: url }).catch(() => undefined))`
+  (`@ncku-hsulab/ui/prefetch`), so every `NavigationRow href` preloads. **Remove the
+  first-page-still workaround** there once the package carries `ea3812a` (navigation rework):
+  the first page of a load is then still by default.
+- `workspaceLinkProps()` (`features/workspace/lib/nav.ts:245`) can drop its own
+  `preload: "intent"` once `defaultPreload` is set; the bare `<Link>`s
+  (`workspace-shell.tsx:160,187`, `calendar-settings.tsx:191`, `member-calendar.tsx:303`,
+  `publications-admin-page.tsx:115`, `content-list.tsx:148`, `docs-page.tsx:124,164`,
+  `doc-link.tsx:37`, `cli-page.tsx:285`, `capability-grid.tsx:21`) get it from the default.
+- Remove the thin top progress bar (`workspace-shell.tsx:126,239-252`): the pending component
+  replaces it.
+- Each workspace route sets `pendingComponent`: its real `PageHeader` (title from the route)
+  plus the skeleton below, inside the shell (no `DelayedFallback` needed: the router applies
+  `pendingMs`/`pendingMinMs`). `WorkspacePending` (header from `staticData`, `ListSkeleton
+  variant="navigation"`) is the fallback for routes without one.
+
+**Pages that copy loader data into state** must take the background reload, or a revisit keeps
+the old copy forever. Re-seed when the loader data changes and nothing is being edited (key the
+stateful part on the loader's `updatedAt` while clean, or sync in an effect guarded by "not
+dirty"); never overwrite an unsaved edit:
+`features/content/hooks/use-content-studio.ts:148`, `features/members/hooks/use-member-admin.ts:45`,
+`features/members/components/directory-board.tsx:452-460`,
+`features/publications/hooks/use-publication-admin.ts:121-157`,
+`features/members/components/profile-form.tsx:121` (+ `profile-sections.tsx:27,79`),
+`features/site/pages/seo-settings-page.tsx:31` (+ `seo-home-section.tsx:29`,
+`seo-keywords-section.tsx:19`, `seo-affiliation-section.tsx:76`),
+`features/booking/hooks/use-calendar.ts:59-67`, `features/analytics/components/realtime.tsx:15`,
+`features/workspace/hooks/use-workspace-badges.ts:21`. Update the comment in `router.tsx`
+that justified `defaultGcTime: 0`.
+
+**Per page:**
+
+| Route | File | Skeleton / change |
+| --- | --- | --- |
+| `/workspace/` | `features/workspace/pages/dashboard-page.tsx` | pending: `ListSkeleton variant="navigation" caption groups={4} rows={3}` |
+| `/workspace/activity` | `features/workspace/pages/activity-page.tsx` | `ListSkeleton variant="two-line" rows={8}` |
+| `/workspace/analytics` | `features/analytics/pages/analytics-page.tsx`; `traffic-section.tsx:70` | `StatSkeleton count={3} className="sm:grid-cols-3"` + a chart-height block; keep the in-place dim for filter changes but only after 300 ms (`useDelayedPending`) |
+| `/workspace/calendar` | `features/booking/components/calendar-app.tsx:773`, `:765`; `booking-center.tsx:291` | grid: keep the grid frame (time axis, day headers) and delay the fill with `useDelayedPending`; history `ListSkeleton variant="two-line" rows={4}`; error `LoadError`. Move `preloadCalendar` into the loader on the server too if possible. |
+| `/workspace/calendar/members` | `features/booking/components/member-calendar.tsx:515`, `:376`, `:314` | people `ListSkeleton variant="profile" caption groups={2} rows={N\|5}`; grid as above |
+| `/workspace/cli`, `/cli/content`, `/cli/publications`, `/docs/*` | static | no skeleton |
+| `/workspace/content` | `features/content/components/content-list.tsx:153`, `:205`; `rich-text/components/content-editor.tsx:16` | `ListSkeleton variant="two-line" rows={N\|8}`; editor: its toolbar real, body empty until ready |
+| `/workspace/members` | `features/members/pages/members-admin-page.tsx:123`; `member-list.tsx:107`; `directory-board.tsx:629` | `ListSkeleton variant="profile" rows={N\|8}`; board `ListSkeleton variant="profile" caption groups={2} rows={4}` |
+| `/workspace/profile` | `features/members/pages/profile-page.tsx:30` | `ListSkeleton variant="profile" rows={1}` + `ListSkeleton variant="value" caption rows={3}` |
+| `/workspace/publications` | `features/publications/pages/publications-admin-page.tsx:125`; `publication-list.tsx:196` | `ListSkeleton variant="two-line" rows={N\|8}` |
+| `/workspace/publish` | `features/content/pages/content-hub-page.tsx` | `ListSkeleton variant="navigation" caption groups={2} rows={2}` |
+| `/workspace/seo` | `features/site/pages/seo-settings-page.tsx` | segmented real; `ListSkeleton variant="value" rows={4}` |
+| `/workspace/settings` | `features/settings/components/settings-sections.tsx:32,48`; `booking/components/calendar-preferences.tsx:92`; `calendar-feed-settings.tsx:103`; `booking-policy-settings.tsx:47` | notifications `ListSkeleton variant="toggle" caption groups={2} rows={4}`; calendar prefs `ListSkeleton variant="value" rows={4}`; feeds `ListSkeleton variant="navigation" rows={2}`; policy `ListSkeleton variant="value" rows={2}` (replace the bare bar) |
+| `/workspace/system` | `features/workspace/pages/system-page.tsx` | `ListSkeleton variant="navigation" rows={3}` |
+| `/workspace/sign-in`, `/workspace/access`, `/login`, `/auth/*` | `features/auth/pages/*` | no skeleton, no pending component (`pendingComponent: () => null` if needed); status text in place + `PendingIndicator` after 300 ms |
+
+## Long values in rows
+
+The package now keeps every row value on one line. Where a page passes a long value, pick the
+right form (a: trailing, middle cut, automatic for identifiers; b: `CopyRow` under the label;
+c: trailing, end cut, automatic for text; d: second line, 1 line, `detailLines={2}` only where
+two are needed). Remove the page-level hacks listed after.
+
+**Website**
+- (b) `booking/components/calendar-feed-settings.tsx:189` feed URL (`CopyRow`, now under the label automatically) — the reported case.
+- (b) `content/components/settings-navigator.tsx:301` public path (drop `break-all`, use `CopyRow` or `ValueRow` with `stack`).
+- (a) `publications/components/publication-settings.tsx:137` slug; `content/components/settings-navigator.tsx:157` slug; `content/components/content-list.tsx:298` page path (subtitle: `Detail` cuts at the end; pass the path as `value` or wrap it in `ValueText truncate="middle"`); `content/components/taxonomy-manager.tsx:139` `/{slug}`; `publications/components/paper-source.tsx:158-165,198` DOI part; `members/components/account-binding.tsx:93` email part.
+- (c) automatic now: `booking/components/event-details.tsx:115,127,347,389`, `member-calendar.tsx:471,474`, `booking-center.tsx:247,308`, `activity-feed.tsx:261,286`, `notification-settings.tsx:252`, `dashboard-page.tsx:102,118,160,211`, `account-binding.tsx:92`, `member-list.tsx:147`, `profile-form.tsx:89`, `profile-parts.tsx:254,269`, `publication-row.tsx:129` (title, 2 lines), `authors-editor.tsx:91`, `content-list.tsx:311`, `taxonomy-manager.tsx:138`, `post-settings.tsx:171`, `settings-navigator.tsx:200`. Remove `line-clamp-1` wrappers inside values: `publication-settings.tsx:111,118`, `settings-navigator.tsx:188,207,216`.
+- (d) `detailLines={2}`: `event-details.tsx:384,390` and `member-calendar.tsx:476` (participants), `publication-row.tsx:136-152` (authors), `paper-source.tsx:158` (venue + authors), `activity-feed.tsx:262` (drop its own `line-clamp-2`), `docs-page.tsx:106` (drop its own clamp), `content-list.tsx:302` (excerpt; drop its own clamp). 1 line (default, nothing to do): `member-calendar.tsx:542`, `activity-list.tsx:51`, `system-page.tsx:40`, `docs-page.tsx:82`, `booking-center.tsx:310`, `calendar-preferences.tsx:494`.
+- Hacks to remove: `paper-source.tsx:157,197` (`[overflow-wrap:anywhere]`), `settings-navigator.tsx:302` (`break-all`), `event-details.tsx:363` (`block truncate`, now built in).
+
+**Portal**
+- (b) automatic now (`CopyRow`): `applications/components/sso-settings-panel.tsx:282-293,318-326,342-351`, `app-routes/components/service-tokens-page.tsx:97`, `access-tokens/new-token.tsx:247`, `api-tokens/views.tsx:353`, `nas/account-page.tsx:176`, `catalog/entry-tabs.tsx:277-278`, `users/components/automation-account.tsx:84`, `connect/machines/services.tsx:126`, `connect/machines/addresses.tsx:123`.
+- (e) multi-line copy values: redirect and post-logout URI lists (`applications/components/app-shared.tsx:51-61`, `whitespace-pre-wrap`) become one `CopyRow` per URI; example commands (`access-tokens/new-token.tsx:253-256`, `api-tokens/views.tsx:367-370`, `cli/cli-page.tsx:44-55`) become a code block (`pre`), not a row value.
+- (a) automatic now: `nas/admin-settings.tsx:59,151,172`, `catalog/route-sso.tsx:135`, `account/pages/account-page.tsx:69`, `connect/machines/overview.tsx:69`, `connect/machines/settings.tsx:181`, `connect/machines/account-confirm.tsx:117,119`, `connect/enroll/enroll-page.tsx:600`, `operations/sign-in-protection/sign-in-protection-view.tsx:149-153,212`, `api-tokens/views.tsx:466`. Needs a string, not an element: `connect/machines/addresses.tsx:83-90` (pass the address as `value` and the 「+N」 as `badges`/`detail`); `app-routes/components/route-view.tsx:246` IP list (first item as value, count in `detail`).
+- (a) identifiers in labels/subtitles: `route-view.tsx:165,177`, `access-tokens/new-token.tsx:140`, `token-detail.tsx:236`, `connect/machines/services.tsx:169`, `networks-view.tsx:107`, `sign-in-protection-view.tsx:124,179` (drop `break-all`), `externals-pages.tsx:229,423-425,582-583,758-759`, `users/components/user-email.tsx:79` and `mailbox-admin/components/mailbox-views.tsx:309-316` (labels with `wrap-anywhere`: make the address the `value`/`CopyRow`).
+- (c) automatic: `catalog/entry-tabs.tsx:142`, `operations/sync/sources.tsx:58`, `route-history.tsx:223` (drop `[overflow-wrap:anywhere]`), `access-tokens/token-rows.tsx:63` and `api-tokens/views.tsx:106` (drop `break-all`), `sessions-page.tsx:74`, `push-devices.tsx:129`, `signers.tsx:389,432,760`, `nas/admin-account-detail.tsx:182`, `connect/machines/ssh.tsx:159`, `ssh-accounts.tsx:78`, `account-confirm.tsx:123`, `route-view.tsx:199`.
+- (d) `detailLines={2}`: `operations/sync/details.tsx:153`, `docs/docs-section.tsx:128,143`, `announcements/compose.tsx:250-266`, `announcement-detail.tsx:167`. 1 line (default): `token-rows.tsx:67-74`, `api-tokens/views.tsx:110`, `catalog/directory-list.tsx:270-273`, `applications/components/app-links.tsx:67`, `mailbox-views.tsx:186-195` (drop `Breakable`), `user-mailboxes.tsx:64`, `user-email.tsx:84`, `externals-pages.tsx:600`, `nas/admin-settings.tsx:74`, `nas/admin-accounts.tsx:116-121`, `cli/cli-devices-page.tsx:104-110`, `connect/machines/history.tsx:53-62`, `connect/machines/access.tsx:81,113`, `connect/requests/inbox.tsx:107-115`, `audit-page.tsx:273-297`, `catalog/entry-activity.tsx:110`, `connect/machines/list.tsx:235`, `remove-machine.tsx:363`, and the `@username` subtitles (`token-detail.tsx:205`, `api-tokens/views.tsx:441`, `grants.tsx:190`, `audience-picker.tsx:119`, `share-sheet.tsx:127`, `users-page.tsx:300`, `account-page.tsx:50`).
+- `Breakable` (`resource-list`) adds break points on purpose; keep it only outside rows (`operations/status/service-view.tsx:146-155`, page subtitle).
+
+## Selection
+
+The package's base now makes data selectable and keeps chrome unselectable. Remove manual
+overrides that fight it:
+
+- Portal: `data-selectable` in `mailbox/components/message-reader.tsx:315` and
+  `notifications/notification-view.tsx:113` (keep: reading content is not inside `p`/row
+  values); `select-all` in `getting-started/getting-started-screen.tsx:546` and
+  `mailbox/components/mailbox-addresses.tsx:67` (fine: one-click select of a value); `select-none`
+  on chrome-like parts is fine: `components/app-tile.tsx:45`, `connect/lib/ceremony-stage.tsx:289`,
+  `connect/lib/ui.tsx:48`, `integration-docs/toc.tsx:89`, `operations/status/charts.tsx:96`.
+  Check `cli/cli-page.tsx:49,85,112`: `select-none` on command text must go (commands are data).
+- Website: `admin.css:46-47` (`user-select: text` block), `:202`, `:283`, `:408-409`
+  (`user-select: none !important`) duplicate the package base; delete them and rely on
+  `@ncku-hsulab/ui/styles.css`. `data-selectable` in `booking/components/event-details.tsx:149`,
+  `content/components/settings-navigator.tsx:302`, `notifications/components/notification-settings.tsx:82`
+  are now redundant on row values (keep elsewhere). `select-none` on prompts and terminals in
+  `cli/components/agent-prompt-block.tsx:38`, `step-terminal.tsx:20`, `guide-parts.tsx:12`,
+  `capability-grid.tsx:67`: remove where it covers commands or prompt text people copy. Drag
+  surfaces (`hours-painter.tsx:87`, `time-grid.tsx:291`, `photo-editor.tsx:438`,
+  `block-grip.tsx:82`, `components/ui/command.tsx:131`) keep theirs.
+
+## Check after adoption
+
+DESIGN.md §11 at 375 (touch), 820, 1180, 1440, plus: throttle the network ("Fast 4G") and open
+each page cold (placeholder appears only after 300 ms and matches the page), then revisit
+(instant, no placeholder); fast taps between pages never flash; JavaScript off on a website
+workspace page shows the page (not blank); long values stay one line and open in full on tap;
+drag-select a value on desktop and long-press it on iOS; a selection inside a row does not open it.

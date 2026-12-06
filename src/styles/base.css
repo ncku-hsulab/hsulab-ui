@@ -58,10 +58,12 @@
   [hidden] {
     display: none !important;
   }
-  /* Interface text is not selectable, like an app's. What is meant to be typed, copied or read
-     stays selectable: fields, code and monospaced values (IDs, commands, addresses, keys),
-     articles, and anything marked data-selectable. No grey tap flash: pressed states come from
-     :active instead. */
+  /* Selection (DESIGN.md §8): chrome and controls are not selectable, like an app's; data and
+     content are. Not selectable: bars, tabs, buttons, switches, segmented controls, captions
+     and field labels, row titles, icons, toasts. Selectable: fields, code and monospaced values,
+     articles, paragraphs (descriptions, subtitles, error text), table cells, and anything
+     marked data-selectable (row values and second lines, page meta lines). No grey tap flash:
+     pressed states come from :active instead. */
   body {
     -webkit-user-select: none;
     user-select: none;
@@ -77,10 +79,20 @@
     samp,
     .font-mono,
     article,
+    p,
+    td,
+    dd,
+    [role="alert"],
     [data-selectable]
   ) {
     -webkit-user-select: text;
     user-select: text;
+  }
+  /* Controls and bars stay chrome even when they hold a paragraph. */
+  :is(button, [role="button"], [role="tab"], [role="switch"], nav, [data-sonner-toast])
+    :is(p, td, dd, .font-mono) {
+    -webkit-user-select: none;
+    user-select: none;
   }
   /* Touch screens: holding a link or button never opens the link preview or callout (the
      app has its own long presses). Mice keep the context menu, middle and ⌘/Ctrl-click. */
@@ -92,6 +104,41 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Entrances that play from server HTML (no JavaScript needed, so a server-rendered page is
+   never sent transparent): rows rising in, a focus screen arriving, content replacing its
+   placeholder. `--hsl-delay` staggers. The reduced-motion rule below makes them instant. */
+@keyframes hsl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes hsl-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hsl-focus-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@layer components {
+  .hsl-rise {
+    animation: hsl-rise 240ms var(--ease-out) backwards;
+    animation-delay: var(--hsl-delay, 0ms);
+  }
+  .hsl-fade {
+    animation: hsl-fade 180ms ease-out backwards;
+    animation-delay: var(--hsl-delay, 0ms);
+  }
+  .hsl-focus-in {
+    animation: hsl-focus-in 260ms var(--ease-out) backwards;
+    transform-origin: 50% 40%;
   }
 }
 
