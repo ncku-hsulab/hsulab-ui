@@ -1,6 +1,6 @@
 {
   "name": "@ncku-hsulab/ui",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": false,
   "description": "HsuLab's shared UI: design tokens, lists, headers, navigation and overlays for Portal and the website workspace.",
   "license": "UNLICENSED",

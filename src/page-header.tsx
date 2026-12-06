@@ -221,9 +221,14 @@ export function PageHeader({
           />
         )}
         {/* The title's first line: the title, its ⓘ, a status, and the actions. */}
-        <div className={cn("flex items-start gap-3 lg:max-w-3xl", pinned && "sr-only")}>
+        {/* The row spans the content, so the actions end where the page's content ends; only
+            the title keeps a reading width. */}
+        <div className={cn("flex items-start gap-3", pinned && "sr-only")}>
           <div
-            className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1", titleFont)}
+            className={cn(
+              "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 lg:[&>span:first-child]:max-w-3xl",
+              titleFont,
+            )}
           >
             {/* The ⓘ shares the title's element, so it is sized and centred on its line. */}
             <span className="min-w-0 text-balance break-words">

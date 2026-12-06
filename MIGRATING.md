@@ -98,6 +98,7 @@ Then:
   website's member table and a server function to save it (validate against the routes that
   person may open). Read it during SSR, in the workspace layout's loader, so the bar is right at
   first paint — never a default bar that changes after hydration. Long-press a tab opens editing.
+- `DeletionReview` (0.1.2): `changed` lists what is updated along with the deletion (「會一起更新」), and `notice` shows a warning above the lists, e.g. that the impact changed since the last read. `PopoverAnchor` is exported for a popover placed by something other than its trigger. `PageHeader`'s actions now end with the content, not at the title's reading width.
 - `PhoneNavBar`: the bell goes in `trailing`, the account menu in `account` (0.1.1). Below the
   tablet breakpoint the account menu leaves the bar; the 個人 tab is the way to the account.
 - `PageHeader` everywhere a page has a title; actions go in `actions` as `NavAddButton` (＋,

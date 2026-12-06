@@ -26,7 +26,9 @@ export function DeletionReview({
   onOpenChange,
   title,
   removed,
+  changed = [],
   kept,
+  notice,
   children,
   hold,
   summary,
@@ -38,7 +40,11 @@ export function DeletionReview({
   onOpenChange: (open: boolean) => void;
   title: string;
   removed: string[];
+  /** What stays but changes (a link removed from it). */
+  changed?: string[];
   kept: string[];
+  /** One line above the lists: why the review is shown again (the data changed meanwhile). */
+  notice?: ReactNode;
   /** Choices that change the lists, e.g. also deleting something linked. */
   children?: ReactNode;
   hold: boolean;
@@ -99,7 +105,9 @@ export function DeletionReview({
             </AlertDialogHeader>
             {step === "review" ? (
               <div className="grid gap-4">
+                {notice && <output className="block text-sm text-warning">{notice}</output>}
                 <Lines heading={`一起${verb}`} lines={removed} dot="bg-destructive" />
+                <Lines heading="會一起更新" lines={changed} dot="bg-warning" />
                 <Lines heading="保留" lines={kept} dot="bg-muted-foreground/40" muted />
                 {children}
               </div>

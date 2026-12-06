@@ -62,10 +62,12 @@ const textTypes =
 
 /** Fields that bring up a software keyboard. */
 export function isTextField(element: Element | null): element is HTMLElement {
-  if (!element || !(element instanceof HTMLElement)) return false;
-  if (element.isContentEditable || element instanceof HTMLTextAreaElement) return true;
-  if (element instanceof HTMLSelectElement) return true; // iOS swaps the keyboard for a picker
-  return element instanceof HTMLInputElement && textTypes.test(element.type || "text");
+  // By tag name, not `instanceof`: an element from another realm (an iframe, a test DOM) counts.
+  if (!element || !("isContentEditable" in element)) return false;
+  const field = element as HTMLElement;
+  if (field.isContentEditable || field.tagName === "TEXTAREA") return true;
+  if (field.tagName === "SELECT") return true; // iOS swaps the keyboard for a picker
+  return field.tagName === "INPUT" && textTypes.test((field as HTMLInputElement).type || "text");
 }
 
 function scrollerOf(field: HTMLElement, dialog: Element) {
