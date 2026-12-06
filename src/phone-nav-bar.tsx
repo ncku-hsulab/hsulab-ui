@@ -211,7 +211,8 @@ export function PhoneNavBar({
           pinned && "transition-none",
         )}
       >
-        <span ref={titleText} className={cn("flex min-w-0 items-center", type.barTitle)}>
+        {/* Baselines, not boxes, line up: the ⓘ's span centres it on the title's text. */}
+        <span ref={titleText} className={cn("flex min-w-0 items-baseline", type.barTitle)}>
           <span aria-hidden className="truncate">
             {title}
           </span>
