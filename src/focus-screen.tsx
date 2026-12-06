@@ -1,11 +1,12 @@
 import { m, useReducedMotion, type HTMLMotionProps } from "motion/react";
+import { cn } from "./lib/utils.js";
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /*
  * The one enter and exit every full-screen focus view shares (ceremonies, 開始使用, 新增應用,
  * signing and approval steps), so none of them pops in or vanishes.
  *
- * - Enter: a quick spring from slightly smaller and transparent (about 250 ms). `fade` drops the
+ * - Enter: a quick ease from slightly smaller and transparent (260 ms, CSS). `fade` drops the
  *   scale for screens whose content has its own choreography (the ceremony stage rises and
  *   staggers its parts).
  * - Exit: the reverse. Screens leave by unmounting from many places, so the screen leaves a
@@ -19,7 +20,6 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react"
  * animation runs on mount only, never on a re-render.
  */
 
-const spring = { type: "spring", duration: 0.26, bounce: 0 } as const;
 const exitMs = 180;
 const swapMs = 260;
 
@@ -76,7 +76,7 @@ export type FocusScreenProps = HTMLMotionProps<"div"> & {
  * as usual; `asChild` hosts (Radix Dialog.Content) can render it as their element.
  */
 export const FocusScreen = forwardRef<HTMLDivElement, FocusScreenProps>(function FocusScreen(
-  { fade = false, style, ...props },
+  { fade = false, style, className, ...props },
   forwarded,
 ) {
   const reduced = Boolean(useReducedMotion());
@@ -105,11 +105,11 @@ export const FocusScreen = forwardRef<HTMLDivElement, FocusScreenProps>(function
         if (typeof forwarded === "function") forwarded(node);
         else if (forwarded) forwarded.current = node;
       }}
-      initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-      animate={still ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-      transition={reduced ? { duration: 0.12 } : swap ? { duration: 0.2, ease: "easeOut" } : spring}
-      style={{ transformOrigin: "50% 40%", ...style }}
+      style={style}
       {...props}
+      // A CSS entrance: it plays from server-rendered HTML too, so the screen is never sent
+      // transparent waiting for JavaScript. Reduced motion makes it instant (styles/base.css).
+      className={cn(still ? "hsl-fade" : "hsl-focus-in", className)}
     />
   );
 });
