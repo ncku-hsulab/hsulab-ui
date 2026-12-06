@@ -91,6 +91,12 @@ export function setNavBarSlots(token: number, slots: Pick<NavBarState, "actions"
 /** The header's ⓘ changed (a count in it). */
 export function setHeaderInfo(token: number, info: NavInfo | undefined) {
   if (token !== owner) return;
+  const current = state.headerInfo;
+  if (
+    current === info ||
+    (current && info && current.label === info.label && current.content === info.content)
+  )
+    return;
   set({ headerInfo: info });
 }
 

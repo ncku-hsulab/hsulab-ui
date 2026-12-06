@@ -80,6 +80,8 @@ export function PhoneNavBar({
     maxWidth: 151,
   });
   const showTitle = (collapsed || pinned) && Boolean(title);
+  const hasBack = Boolean(back);
+  const hasInfo = Boolean(info);
 
   useLayoutEffect(() => {
     const node = bar.current;
@@ -90,17 +92,22 @@ export function PhoneNavBar({
       const inner = node.clientWidth - padLeft - parseFloat(style.paddingRight);
       // A back link and a pinned title's brand mark stay; a scrolled-in title covers the brand.
       const leading =
-        back || pinned ? (start.current?.firstElementChild as HTMLElement | null) : null;
+        hasBack || pinned ? (start.current?.firstElementChild as HTMLElement | null) : null;
       const startWidth = leading?.offsetWidth ?? 0;
       const endWidth = end.current?.offsetWidth ?? 0;
-      const natural = (titleMeasure.current?.offsetWidth ?? 0) + (info ? 22 : 0);
+      const natural = (titleMeasure.current?.offsetWidth ?? 0) + (hasInfo ? 22 : 0);
       const side = Math.max(startWidth, endWidth) + 8;
-      if (natural <= inner - 2 * side) setPlace({ left: null, maxWidth: inner - 2 * side });
-      else
-        setPlace({
-          left: padLeft + startWidth + 8,
-          maxWidth: Math.max(0, inner - startWidth - endWidth - 16),
-        });
+      const next =
+        natural <= inner - 2 * side
+          ? { left: null, maxWidth: inner - 2 * side }
+          : {
+              left: padLeft + startWidth + 8,
+              maxWidth: Math.max(0, inner - startWidth - endWidth - 16),
+            };
+      // The same place keeps the same state: a re-render must not measure itself into a loop.
+      setPlace((current) =>
+        current.left === next.left && current.maxWidth === next.maxWidth ? current : next,
+      );
     };
     fit();
     if (typeof ResizeObserver !== "function") return;
@@ -109,11 +116,12 @@ export function PhoneNavBar({
     if (end.current) observer.observe(end.current);
     if (start.current) observer.observe(start.current);
     return () => observer.disconnect();
-  }, [back, pinned, title, info, chosen]);
+    // Values, not objects: a parent passes a new `back` or `info` element on every render.
+  }, [hasBack, pinned, title, hasInfo, chosen]);
 
   useLayoutEffect(() => {
     const node = bar.current;
-    if (!node || !back) return;
+    if (!node || !hasBack) return;
     const check = () => {
       const style = getComputedStyle(node);
       const inner =
@@ -135,7 +143,7 @@ export function PhoneNavBar({
     observer.observe(node);
     if (titleText.current) observer.observe(titleText.current);
     return () => observer.disconnect();
-  }, [back, label, shortLabel, title]);
+  }, [hasBack, label, shortLabel, title]);
 
   return (
     <header ref={bar} {...props} className={cn("relative", className)}>

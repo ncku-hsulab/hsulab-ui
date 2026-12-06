@@ -1,4 +1,12 @@
-import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 /**
  * In-app navigation for shared components (breadcrumbs, tabs, the command palette): the
@@ -23,7 +31,14 @@ export function NavigateProvider({
   navigate: Navigate;
   children: ReactNode;
 }) {
-  return <NavigateContext.Provider value={navigate}>{children}</NavigateContext.Provider>;
+  // One function for the provider's life, calling the latest `navigate`: the shell passes a new
+  // one on every render, and every link, crumb and page reading it would re-render with it.
+  const latest = useRef(navigate);
+  useLayoutEffect(() => {
+    latest.current = navigate;
+  });
+  const stable = useCallback<Navigate>((...args) => latest.current(...args), []);
+  return <NavigateContext.Provider value={stable}>{children}</NavigateContext.Provider>;
 }
 
 export const useNavigate = () => useContext(NavigateContext);
