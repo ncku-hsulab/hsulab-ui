@@ -1,7 +1,7 @@
 import { cn } from "./lib/utils.js";
 import { m, useReducedMotion, type Variants } from "motion/react";
 import { useState, type ReactNode } from "react";
-import { useNavigationMotion } from "./navigation/history.js";
+import { useNavigationMotion, type NavigationMotion } from "./navigation/history.js";
 import { pageWidth, type PageWidth } from "./tokens.js";
 
 const variants: Variants = {
@@ -13,6 +13,13 @@ const fixedVariants: Variants = {
   enter: { opacity: 0 },
   center: { opacity: 1 },
 };
+
+/**
+ * The first page of a load never animates (it would render transparent on the server and stay
+ * blank until hydration); only the app's own navigations after it do.
+ */
+const isStill = (navigation: NavigationMotion) =>
+  navigation.kind === "initial" || !navigation.animate;
 
 /**
  * Portal's hierarchy: forward from the right, back from the left, siblings rise.
@@ -49,14 +56,14 @@ export function ViewTransition({
     key: viewKey,
     depth,
     direction: 0,
-    still: !navigation.animate,
+    still: isStill(navigation),
   }));
   if (entry.key !== viewKey) {
     setEntry({
       key: viewKey,
       depth,
       direction: Math.sign(depth - entry.depth),
-      still: !navigation.animate,
+      still: isStill(navigation),
     });
   }
   const still = reduced || entry.still;
