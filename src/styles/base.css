@@ -29,9 +29,31 @@
     background: var(--marker);
     color: var(--foreground);
   }
+  /* Focus is drawn inside the element (DESIGN.md §10), never around it: nothing that clips
+     overflow (a sheet, a scroller, a rounded group) can cut it off. Components set their own;
+     this is the fallback. A text field shows the caret and a thin edge, no ring. */
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: var(--focus-offset, -2px);
+  }
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [type="button"],
+      [type="submit"],
+      [type="reset"],
+      [type="image"]
+    ),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable="false"])
+  ):focus-visible {
+    outline-width: 1px;
+    outline-offset: -1px;
   }
   [hidden] {
     display: none !important;

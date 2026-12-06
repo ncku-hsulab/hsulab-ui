@@ -81,7 +81,7 @@ export function StepList({
                 <button
                   type="button"
                   onClick={() => onSelect(index)}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full pr-2.5 pl-1 whitespace-nowrap text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full pr-2.5 pl-1 whitespace-nowrap text-sm hover:bg-muted focus-inset"
                 >
                   {body}
                 </button>

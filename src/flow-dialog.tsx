@@ -134,7 +134,7 @@ export function FlowDialog({
           <button
             type="button"
             onClick={() => leave(onClose)}
-            className="relative ml-1 grid size-8 shrink-0 place-items-center rounded-full bg-muted/80 text-muted-foreground transition-colors before:absolute before:inset-[-6px] before:content-[''] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [&_svg]:size-4"
+            className="relative ml-1 grid size-8 shrink-0 place-items-center rounded-full bg-muted/80 text-muted-foreground transition-colors before:absolute before:inset-[-6px] before:content-[''] hover:bg-muted hover:text-foreground focus-inset [&_svg]:size-4"
           >
             <XIcon aria-hidden />
             <span className="sr-only">關閉</span>

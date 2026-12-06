@@ -119,7 +119,7 @@ export function HoldButton({
       onContextMenu={(event) => event.preventDefault()}
       className={cn(
         "relative inline-flex h-11 min-w-44 touch-none items-center justify-center overflow-hidden rounded-full bg-destructive/10 px-6 text-sm font-medium select-none [-webkit-touch-callout:none]",
-        "outline-none focus-visible:ring-[3px] focus-visible:ring-destructive/25",
+        "outline-none focus-inset [--focus-color:var(--destructive)]",
         !locked && "hover:bg-destructive/15 data-[holding]:bg-destructive/15",
       )}
     >

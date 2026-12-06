@@ -256,7 +256,7 @@ function WideSection<T extends string>({
     </AppLink>
   );
   const tabClass =
-    "inline-flex h-11 items-center gap-1.5 rounded-t-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:bg-muted focus-visible:outline-none";
+    "inline-flex h-11 items-center gap-1.5 rounded-t-lg px-3 text-sm whitespace-nowrap transition-colors focus-inset focus-visible:bg-muted";
   return (
     <>
       {header}
@@ -342,7 +342,7 @@ function WideSection<T extends string>({
                       onFocus={() => onPrefetch?.(page.value)}
                       data-tour={page.tour ?? `tab-${page.value}`}
                       className={cn(
-                        "group/item flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:bg-muted focus-visible:outline-none aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground",
+                        "group/item flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-inset focus-visible:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground",
                         page.summary && "py-2",
                       )}
                     >

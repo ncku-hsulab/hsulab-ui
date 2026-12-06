@@ -110,6 +110,46 @@
   }
 }
 
+/* Focus (DESIGN.md §10): drawn inside the element's own bounds, never outside it, so no
+   scroller, sheet or overflow can clip it. Keyboard focus only (:focus-visible); a mouse or a
+   tap shows nothing. Text fields use their own edge instead (Input, Textarea, Select). */
+@utility focus-inset {
+  &:focus-visible {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: var(--focus-offset, -2px);
+  }
+}
+/* The same on a container whose own control is visually hidden (a label around an sr-only
+   radio or checkbox). */
+@utility focus-inset-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: var(--focus-offset, -2px);
+  }
+}
+/* A row inside a rounded group, which clips its overflow: while focused the row takes the
+   group's corner radius, so the line never runs into the clipped corners. */
+@utility focus-inset-row {
+  &:focus-visible {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: -2px;
+    border-radius: 20px;
+  }
+}
+@utility focus-inset-row-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus-color, var(--ring));
+    outline-offset: -2px;
+    border-radius: 20px;
+  }
+}
+/* On a filled accent or danger control: a light line set in from the edge, which reads on
+   the fill. Combine with focus-inset. */
+@utility focus-on-fill {
+  --focus-color: var(--primary-foreground);
+  --focus-offset: -4px;
+}
+
 /* Horizontal tab/filter rails scroll by touch or wheel without a visible bar. */
 @utility no-scrollbar {
   scrollbar-width: none;

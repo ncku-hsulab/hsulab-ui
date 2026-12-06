@@ -368,7 +368,7 @@ export function SwipeRow({
           <span className="flex shrink-0 items-center pl-4">
             <label
               className={cn(
-                "grid size-6 cursor-pointer place-items-center rounded-full border-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                "grid size-6 cursor-pointer place-items-center rounded-full border-2 transition-colors focus-inset-within [--focus-offset:-4px]",
                 selected
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-muted-foreground/40",
@@ -398,7 +398,7 @@ export function SwipeRow({
                   data-delete
                   aria-label={label}
                   onClick={() => void remove("trash")}
-                  className="grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-focus-within/swipe:opacity-100 group-hover/swipe:opacity-100 hover:bg-muted hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-focus-within/swipe:opacity-100 group-hover/swipe:opacity-100 hover:bg-muted hover:text-destructive focus-inset focus-visible:opacity-100"
                 >
                   <Trash2 className="size-4" aria-hidden />
                 </button>
