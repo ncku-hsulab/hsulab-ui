@@ -18,7 +18,9 @@ export const BACK_FALLBACK = "返回";
  *   then 返回. On a product's own page, the brand.
  * - **Title**: centred on the whole bar, not in the space the buttons leave; it fades in once the
  *   page's large title has scrolled away.
- * - **Trailing**: the bell and the account menu.
+ * - **Trailing**: the page's actions (＋, ⋯) and the bell. The account menu joins them from the
+ *   tablet breakpoint up; on a phone the 個人 tab is the way to the account, so the bar is not
+ *   crowded (DESIGN.md §7).
  *
  * The back link's room is decided as if the title were showing, so the label does not change
  * while the page scrolls.
@@ -33,6 +35,7 @@ export function PhoneNavBar({
   pinned = false,
   info,
   trailing,
+  account,
   className,
   ...props
 }: {
@@ -48,8 +51,10 @@ export function PhoneNavBar({
   pinned?: boolean;
   /** With `pinned`: the page's ⓘ, after the title. */
   info?: NavInfo;
-  /** Buttons at the end (bell, account). */
+  /** Buttons at the end (the bell). */
   trailing: ReactNode;
+  /** The account menu: last, and only from the tablet breakpoint (`md`) up. */
+  account?: ReactNode;
   className?: string;
 } & Omit<React.ComponentProps<"header">, "title" | "children">) {
   const bar = useRef<HTMLElement>(null);
@@ -212,6 +217,7 @@ export function PhoneNavBar({
       <div ref={end} className="flex shrink-0 items-center gap-2">
         <span ref={actionSlot} className="-mr-1 flex items-center empty:hidden" />
         {trailing}
+        {account ? <div className="hidden items-center md:flex">{account}</div> : null}
       </div>
     </header>
   );
