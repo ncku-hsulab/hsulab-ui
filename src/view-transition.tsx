@@ -30,6 +30,7 @@ export function ViewTransition({
   depth,
   children,
   viewportFixed = false,
+  fill = false,
   width,
   className,
 }: {
@@ -38,6 +39,11 @@ export function ViewTransition({
   children: ReactNode;
   /** A full-height reader or fixed panes: it fades instead of moving. */
   viewportFixed?: boolean;
+  /**
+   * Fills its parent's height (a pane): the view is a column at least that tall, so an empty
+   * state can centre in it and is a view of the stage like any other.
+   */
+  fill?: boolean;
   /** The page's width (`pageWidth` tokens); unset keeps the parent's. */
   width?: PageWidth;
   className?: string;
@@ -48,12 +54,17 @@ export function ViewTransition({
   // No clipping here: pages may bleed into the shell's padding (full-width readers, save
   // bars). The shell's scroll area hides the sideways overflow of the slide instead.
   return (
-    <div className="relative min-w-0">
+    <div className={cn("relative min-w-0", fill && "h-full")}>
       <div
         key={viewKey}
         ref={view}
         // Narrow pages sit in the middle of the shell, not against its left.
-        className={cn("mx-auto w-full", width && pageWidth[width], className)}
+        className={cn(
+          "mx-auto w-full",
+          fill && "flex min-h-full flex-col",
+          width && pageWidth[width],
+          className,
+        )}
         data-view-key={viewKey}
         data-stage-motion={motion.kind}
       >
