@@ -221,8 +221,12 @@ export function MoreSheet({
     if (save) onSave(save);
     onEditingChange(false);
   };
+  // By ID: the app may build its items afresh on every render, so the same page can arrive as
+  // different objects in `tabs`, `available` and `draft`.
   const isDefault =
-    draft.length === defaults.length && draft.every((item, index) => item === defaults[index]);
+    draft.length === defaults.length &&
+    draft.every((item, index) => item.id === defaults[index]?.id);
+  const draftIds = new Set(draft.map((item) => item.id));
   const tabIds = new Set(tabs.map((tab) => tab.id));
 
   return (
@@ -274,7 +278,7 @@ export function MoreSheet({
             <TabBarEditor
               tabs={[...draft]}
               others={available.filter(
-                (item) => !draft.includes(item) && priority.includes(item.id),
+                (item) => !draftIds.has(item.id) && priority.includes(item.id),
               )}
               onChange={setDraft}
               onReset={isDefault ? undefined : () => setDraft(defaults)}
