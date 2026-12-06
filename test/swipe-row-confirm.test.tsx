@@ -1,20 +1,13 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, mock, test } from "bun:test";
 
-// Modules that touch Motion are imported after the DOM exists (Motion reads it on load).
 // The confirm-first flow in a DOM (happy-dom), with reduced motion (no animation frames).
-beforeAll(() => {
+// Mocked rather than read from matchMedia: Motion caches the preference the first time any
+// test file asks, which may be before this DOM exists.
+beforeAll(async () => {
   GlobalRegistrator.register();
-  const reduce = (query: string) =>
-    ({
-      matches: query.includes("prefers-reduced-motion"),
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }) as unknown as MediaQueryList;
-  window.matchMedia = reduce;
+  const motion = await import("motion/react");
+  mock.module("motion/react", () => ({ ...motion, useReducedMotion: () => true }));
 });
 afterAll(() => GlobalRegistrator.unregister());
 
@@ -43,7 +36,13 @@ async function mount(props: { onDelete: () => void; confirmDelete?: () => Promis
       host.querySelector<HTMLElement>(selector)!.click();
     });
   const settleAll = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  return { host, click, settleAll, unmount: () => act(async () => root.unmount()) };
+  /** Waits (up to 3 s) for the row's exit, however the runner times animation frames. */
+  const until = (done: () => boolean) =>
+    act(async () => {
+      for (let waited = 0; !done() && waited < 3000; waited += 20)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  return { host, click, settleAll, until, unmount: () => act(async () => root.unmount()) };
 }
 
 test("with confirmDelete, the trash button asks first and the row stays until yes", async () => {
@@ -73,7 +72,7 @@ test("with confirmDelete, the trash button asks first and the row stays until ye
   await row.click("[data-delete]");
   expect(asked).toBe(2);
   answer(true);
-  await row.settleAll();
+  await row.until(() => deleted.length > 0);
   expect(deleted).toEqual(["row"]);
   await row.unmount();
 });
@@ -96,7 +95,7 @@ test("without confirmDelete, the trash button deletes at once (the list offers å
   const deleted: string[] = [];
   const row = await mount({ onDelete: () => void deleted.push("row") });
   await row.click("[data-delete]");
-  await row.settleAll();
+  await row.until(() => deleted.length > 0);
   expect(deleted).toEqual(["row"]);
   await row.unmount();
 });
