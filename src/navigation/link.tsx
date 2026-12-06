@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useIntentPrefetch } from "../prefetch.js";
 
 /**
  * In-app navigation for shared components (breadcrumbs, tabs, the command palette): the
@@ -70,10 +71,40 @@ export function AppLink({
   back?: boolean;
 }) {
   const navigate = useNavigate();
+  // Tabs, the sidebar and breadcrumbs load their page on intent (press, or a short hover/focus).
+  const intent = useIntentPrefetch(href);
   return (
     <a
       href={href}
       {...props}
+      onPointerEnter={(event) => {
+        props.onPointerEnter?.(event);
+        intent.onPointerEnter(event);
+      }}
+      onPointerLeave={(event) => {
+        props.onPointerLeave?.(event);
+        intent.onPointerLeave(event);
+      }}
+      onPointerDown={(event) => {
+        props.onPointerDown?.(event);
+        intent.onPointerDown(event);
+      }}
+      onTouchStart={(event) => {
+        props.onTouchStart?.(event);
+        intent.onTouchStart(event);
+      }}
+      onFocus={(event) => {
+        props.onFocus?.(event);
+        intent.onFocus(event);
+      }}
+      onBlur={(event) => {
+        props.onBlur?.(event);
+        intent.onBlur(event);
+      }}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event);
+        intent.onKeyDown(event);
+      }}
       onClick={(event) => {
         props.onClick?.(event);
         if (!isPlainClick(event)) return;

@@ -52,41 +52,49 @@ Wrap the workspace layout in `<LazyMotion features={MotionFeatures} strict>`
 ## 4. Navigation driver (TanStack Router)
 
 Portal uses the package's default driver, which owns the History API. TanStack Router owns
-history on the website, so the workspace installs its own driver once, in the workspace layout,
-and reports each change:
+history on the website, so the workspace installs the package's router driver once, in the
+workspace layout (0.2):
 
 ```ts
-import {
-  installNavigation, reportNavigation, takeAppBack, markAppBack, classifyTraverse,
-} from "@ncku-hsulab/ui/navigation/history";
+import { installRouterNavigation } from "@ncku-hsulab/ui/navigation/router-driver";
 
-installNavigation({
-  push: (url, state) => void router.navigate({ href: url, state }),
-  replace: (url, state) => void router.navigate({ href: url, state, replace: true }),
-  back: () => { markAppBack(); router.history.back(); },
-  previousIs: (url) => /* the router's previous location href */ === url,
-  entryKey: () => router.state.location.state.__TSR_key ?? router.state.location.href,
-  entryState: () => router.state.location.state ?? null,
-});
-
-router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
-  // push / replace / traverse from the router's history action; for a traverse, classifyTraverse
-  // decides whether the app animates (not when iOS's own swipe-back already did: no double
-  // animation) and the direction. takeAppBack() says the app's ‹ started it.
-  reportNavigation(kind, animate, direction);
-});
+installRouterNavigation(router); // the TanStack router, as is
 ```
 
-Then:
+It reports every push/replace/traverse, tells the app's ‹ from the browser's back and the iOS
+edge swipe, and keeps scroll positions per entry. Turn TanStack's `scrollRestoration` off for the
+pages it drives so two systems never move the same scroller. The first page of a load is still
+by default: drop any `reportNavigation("initial", false, 0)` workaround and delete the app's own
+driver (`features/workspace/lib/navigation-driver.ts`).
 
 - Delete `features/workspace/lib/route-motion.ts` and the router's `defaultViewTransition`: the
-  package's `view-transition` plays the push/pop from `useNavigationMotion()`, one system for both
-  apps. Do not keep native View Transitions alongside it on the same elements.
-- Scroll memory comes with the driver (`startScrollMemory` runs in `installNavigation`); turn off
-  TanStack's `scrollRestoration` for workspace routes so two systems never move the same scroller.
-- `navigation/link` (`AppLink`) calls `pushUrl`; inside the workspace use it, or keep TanStack's
-  `<Link>` and let the driver report. Either way, rapid taps, back during a transition and iOS
-  swipe-back must never leave a blank or half-filled screen (DESIGN.md §11).
+  package's stages play every transition. Do not keep native View Transitions alongside them.
+- `navigation/link` (`AppLink`) calls the app's navigate and prefetches on intent; inside the
+  workspace use it, or keep TanStack's `<Link>` and let the driver report.
+
+## 4a. Nested navigation (0.2)
+
+One rule for every level (DESIGN.md §7 巢狀導覽, `navigation/stage-motion.ts`). Adopting it:
+
+- **A level whose list and item never show together** (a list › an item at every width):
+  `NavLevel` from `navigation/nav-level` with `open` = the item's key from the URL (null: the
+  list), `list` = the level's own page, the item as children. Levels nest.
+- **A section** (a list of sub-pages: drill-in on phones, tabs or a split view from 768 px):
+  `SectionLayout`, unchanged API. Its sub-page is now a stage at every width (siblings rise).
+- **Any other place whose view changes with the URL**: `ViewTransition` keyed by what is shown,
+  with the depth of that view in this stage. Key by the page that is shown, never by loading
+  state, and never one key for several depths (a machine's tabs and the pages below them).
+- **Drill-in inside a sheet or side panel** (not history entries): `useNavStack` + `StackPanel`
+  (bar with ‹ and the page title, pages, height following) or `StackStage` (pages only, for a
+  surface that draws its own bar). Same motion; each page keeps its scroll position.
+- **Breakpoints**: `SPLIT_QUERY` / `PANES_QUERY` from `navigation/breakpoints`; no literal
+  `(min-width: 768px)` for nested layouts.
+- **Every view change must come from a navigation** (`pushUrl`, `replaceUrl`, `appBack`, the
+  app's router through its driver). A view changed by local state without one now shows still;
+  raw `history.replaceState`/`pushState` is not seen at all. Route such changes through the
+  module, or use `useNavStack` when they are not pages.
+- Remove per-page transition code that duplicates this: `m.div key={view}` page swaps,
+  `AnimatePresence` page stacks, local `direction` state.
 
 ## 5. Shell, bars and tabs
 

@@ -33,6 +33,8 @@ export type NavigationMotion = {
   direction: -1 | 0 | 1;
   /** Increases with every change of page. */
   seq: number;
+  /** When it was announced (performance.now()); 0 for the first page of a load. */
+  at: number;
 };
 
 /** What a popstate was: the app's back animates, anything else shows the page as it was. */
@@ -66,7 +68,7 @@ let stack: string[] = [];
 let appBackUntil = 0;
 // The first page of a load is shown still: it is already on screen (server HTML, or the app's
 // first frame), and an entrance would send it transparent until JavaScript runs.
-let motion: NavigationMotion = { kind: "initial", animate: false, direction: 0, seq: 0 };
+let motion: NavigationMotion = { kind: "initial", animate: false, direction: 0, seq: 0, at: 0 };
 const listeners = new Set<() => void>();
 
 function readStack(): string[] {
@@ -86,7 +88,7 @@ function writeStack() {
 }
 
 function announce(kind: NavigationKind, animate: boolean, direction: -1 | 0 | 1) {
-  motion = { kind, animate, direction, seq: motion.seq + 1 };
+  motion = { kind, animate, direction, seq: motion.seq + 1, at: performance.now() };
   listeners.forEach((listener) => listener());
 }
 

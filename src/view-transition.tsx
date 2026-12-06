@@ -1,37 +1,29 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useMediaQuery } from "./hooks/use-media-query.js";
 import { cn } from "./lib/utils.js";
-import { m, useReducedMotion, type Variants } from "motion/react";
-import { useState, type ReactNode } from "react";
-import { useNavigationMotion, type NavigationMotion } from "./navigation/history.js";
+import { useNavigationMotion } from "./navigation/history.js";
+import {
+  STAGE_DURATION_MS,
+  STAGE_EASING,
+  stageKeyframes,
+  stageMotion,
+  type StageMotion,
+  type StageView,
+} from "./navigation/stage-motion.js";
 import { pageWidth, type PageWidth } from "./tokens.js";
 
-const variants: Variants = {
-  enter: (direction: number) =>
-    direction === 0 ? { opacity: 0, y: 8 } : { opacity: 0, x: 28 * direction },
-  center: { opacity: 1, x: 0, y: 0 },
-};
-const fixedVariants: Variants = {
-  enter: { opacity: 0 },
-  center: { opacity: 1 },
-};
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /**
- * The first page of a load never animates (it would render transparent on the server and stay
- * blank until hydration); only the app's own navigations after it do.
- */
-const isStill = (navigation: NavigationMotion) =>
-  navigation.kind === "initial" || !navigation.animate;
-
-/**
- * Portal's hierarchy: forward from the right, back from the left, siblings rise.
+ * A stage: the place where one level's views replace each other (the shell's page, a section's
+ * sub-page, a drill-in list and its item). `viewKey` names the view, `depth` how deep it is in
+ * this stage (a list 0, its item 1). Whether and how a change plays is decided by one rule for
+ * every stage (navigation/stage-motion.ts): forward, back, sibling rise, or still.
  *
- * Whether a change of view animates at all is the navigation module's call (lib/navigation):
- * a page the browser brought back by itself (the iOS edge swipe, the back/forward buttons) is
- * shown still, where it was; only the app's own navigation and its own back animate.
- *
- * Only the new view animates; the old one is removed at once. Keeping the old view for an exit
- * animation (AnimatePresence) blanked the screen on phones (2026-12-02): tapping again while a
- * view was leaving could leave the leaving view stuck transparent, holding back the new one,
- * and every nested transition inside it with it. A view that only enters can never get stuck.
+ * Only the new view enters; the old one is removed at once, so rapid taps, a back during a
+ * transition or an interrupted one can never leave a view stuck half-drawn. The entrance is a
+ * Web Animation over the view's real (visible) style: server HTML and a cancelled or unstarted
+ * animation show the view as it is, never transparent. A stage that mounts shows its view still.
  */
 export function ViewTransition({
   viewKey,
@@ -44,46 +36,72 @@ export function ViewTransition({
   viewKey: string;
   depth: number;
   children: ReactNode;
-  /** A full-height reader (the mailbox): it fades instead of sliding. */
+  /** A full-height reader or fixed panes: it fades instead of moving. */
   viewportFixed?: boolean;
-  /** The page's width (app/page-width.ts); unset keeps the parent's. */
+  /** The page's width (`pageWidth` tokens); unset keeps the parent's. */
   width?: PageWidth;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
-  const navigation = useNavigationMotion();
-  const [entry, setEntry] = useState(() => ({
-    key: viewKey,
-    depth,
-    direction: 0,
-    still: isStill(navigation),
-  }));
-  if (entry.key !== viewKey) {
-    setEntry({
-      key: viewKey,
-      depth,
-      direction: Math.sign(depth - entry.depth),
-      still: isStill(navigation),
-    });
-  }
-  const still = reduced || entry.still;
+  const motion = useStage(viewKey, depth);
+  const view = useRef<HTMLDivElement>(null);
+  usePlay(view, motion, viewportFixed);
   // No clipping here: pages may bleed into the shell's padding (full-width readers, save
   // bars). The shell's scroll area hides the sideways overflow of the slide instead.
   return (
     <div className="relative min-w-0">
-      <m.div
+      <div
         key={viewKey}
-        custom={entry.direction}
-        variants={still ? undefined : viewportFixed ? fixedVariants : variants}
-        initial={still ? false : "enter"}
-        animate="center"
-        transition={{ duration: still ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
+        ref={view}
         // Narrow pages sit in the middle of the shell, not against its left.
         className={cn("mx-auto w-full", width && pageWidth[width], className)}
         data-view-key={viewKey}
+        data-stage-motion={motion.kind}
       >
         {children}
-      </m.div>
+      </div>
     </div>
   );
+}
+
+type StageState = { view: StageView; kind: StageMotion; id: number };
+
+/**
+ * The stage's last view and how its latest change plays. A new object on each change of view
+ * (and only then), so the entrance runs once per change.
+ */
+export function useStage(viewKey: string, depth: number): StageState {
+  const navigation = useNavigationMotion();
+  const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
+  const [stage, setStage] = useState<StageState>(() => ({
+    view: { key: viewKey, depth, seq: navigation.seq },
+    kind: "still",
+    id: 0,
+  }));
+  if (stage.view.key !== viewKey) {
+    const kind = stageMotion(stage.view, { key: viewKey, depth }, navigation, { reduced });
+    const next = { view: { key: viewKey, depth, seq: navigation.seq }, kind, id: stage.id + 1 };
+    setStage(next);
+    return next;
+  }
+  return stage;
+}
+
+/** Plays a stage's entrance on its view element, before the first paint of the new view. */
+export function usePlay(
+  view: React.RefObject<HTMLElement | null>,
+  stage: StageState,
+  fadeOnly = false,
+) {
+  useLayoutEffect(() => {
+    const keyframes = stageKeyframes(stage.kind, fadeOnly);
+    const element = view.current;
+    if (!keyframes || !element || typeof element.animate !== "function") return;
+    const animation = element.animate(keyframes, {
+      duration: STAGE_DURATION_MS,
+      easing: STAGE_EASING,
+    });
+    return () => animation.cancel();
+    // Once per change of view: `stage` is a new object only then.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
 }
