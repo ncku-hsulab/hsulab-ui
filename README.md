@@ -16,7 +16,8 @@ navigation, motion, copy). Page templates built from these components are in Por
 | Headers and bars     | `page-header` (large title that collapses into the bar), `list-toolbar`, `nav-actions` (＋ and ⋯), `phone-nav-bar`, `nav-bar-state`, `tab-intro`                                                                          |
 | Shell and navigation | `app-shell`, `split-panes`, `section-layout`, `page-layout`, `scroll-indicator`, `tab-bar` (+ `tab-model`, `tab-bar-editor`), `navigation/*` (history driver, scroll memory, app back, iOS swipe-back), `view-transition` |
 | Controls             | `segmented`, `number-input`, `hold-button`, `button`, `input`, `switch`, `select`, `checkbox`, …                                                                                                                          |
-| Text                 | `info-tip` (ⓘ), `status-text`, `status-badge`, `callout`, `lib/format` (dates and ranges)                                                                                                                                 |
+| Text                 | `info-tip` (ⓘ), `status-text`, `status-badge`, `callout`, `value-text` (one-line values, middle cut), `lib/format` (dates and ranges)                                                                                     |
+| Loading              | `loading` (`PageState`, `PendingIndicator`, `DelayedFallback`, timing hooks), `skeleton` (`ListSkeleton`, `StatSkeleton`, `DetailHeaderSkeleton`)                                                                         |
 | Overlays             | `dialog`, `sheet` (`avoidKeyboard`), `flow-dialog`, `confirm-dialog`, `deletion-review`, `focus-screen`, `popover`, `dropdown-menu`, `tooltip`, `sonner`                                                                  |
 
 Import by path: `import { Row } from "@ncku-hsulab/ui/list"`.
