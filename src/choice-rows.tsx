@@ -4,7 +4,7 @@ import { Section, insetControl, useInGroup } from "./list.js";
 import { cn } from "./lib/utils.js";
 
 const rowClass =
-  "flex w-full cursor-pointer items-center gap-3 pr-4 pl-4 text-left transition-colors hover:bg-muted/50 has-focus-visible:bg-muted/70";
+  "flex w-full cursor-pointer items-center gap-3 pr-4 pl-4 text-left transition-colors hover:bg-muted/50 focus-inset-within has-focus-visible:bg-muted/70";
 const disabledClass = "cursor-default opacity-50 hover:bg-transparent";
 const bodyClass =
   "flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2.5 [li+li_&]:border-t [li+li_&]:border-border/80";

@@ -330,7 +330,7 @@ export function ChoiceList<T extends string>({
           <label
             key={option.value}
             className={cn(
-              "flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring/40",
+              "flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 transition-colors focus-inset-within",
               on ? "bg-accent text-accent-foreground" : "bg-card hover:bg-muted",
             )}
           >

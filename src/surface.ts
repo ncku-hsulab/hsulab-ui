@@ -20,7 +20,7 @@ export const floatingItem =
 
 /** The ✕ of a dialog or sheet: a quiet round button, 32 px drawn, 44 px to tap. */
 export const overlayClose =
-  "absolute top-3.5 right-3.5 z-10 grid size-8 place-items-center rounded-full bg-muted/80 text-muted-foreground transition-colors before:absolute before:inset-[-6px] before:content-[''] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none [&_svg]:size-4";
+  "absolute top-3.5 right-3.5 z-10 grid size-8 place-items-center rounded-full bg-muted/80 text-muted-foreground transition-colors before:absolute before:inset-[-6px] before:content-[''] hover:bg-muted hover:text-foreground focus-inset disabled:pointer-events-none [&_svg]:size-4";
 
 /**
  * Focus goes back to what opened a dialog or sheet when it closes. Radix returns it to a

@@ -35,7 +35,7 @@ export const NavIconButton = forwardRef<
         "relative grid size-9 shrink-0 place-items-center rounded-full text-link transition-colors",
         "before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 before:content-['']",
         "hover:bg-muted active:bg-muted/80 data-[state=open]:bg-muted",
-        "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring",
+        "focus-inset",
         "disabled:text-label-tertiary disabled:hover:bg-transparent",
         className,
       )}

@@ -40,7 +40,7 @@ export function InfoTip({
             <button
               type="button"
               aria-label={`關於${label}`}
-              className="relative inline-grid size-[max(14px,0.64em)] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 before:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:text-foreground"
+              className="relative inline-grid size-[max(14px,0.64em)] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 before:content-[''] hover:text-foreground focus-visible:bg-link focus-visible:text-background focus-visible:outline-none data-[state=open]:text-foreground"
             >
               <Info className="size-full" strokeWidth={2.2} aria-hidden />
             </button>

@@ -146,7 +146,7 @@ export function Segmented<T extends string>({
               // segment, so neighbours never overlap.
               "relative inline-grid place-items-center rounded-full whitespace-nowrap transition-colors duration-200 select-none",
               "before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']",
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              "focus-inset",
               "disabled:cursor-default disabled:text-label-tertiary",
               size === "sm" ? "h-6 px-2.5 text-[12px]" : "h-8 px-3.5 text-[13px]",
               stretch && "flex-1",

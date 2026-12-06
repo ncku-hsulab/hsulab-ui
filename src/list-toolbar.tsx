@@ -153,7 +153,8 @@ function SearchField({
   return (
     <div
       className={cn(
-        "relative flex min-w-0 items-center rounded-full bg-muted/70 focus-within:ring-2 focus-within:ring-ring/40",
+        // Focus stays inside the pill (DESIGN.md §10): the caret and a hairline of its own edge.
+        "relative flex min-w-0 items-center rounded-full bg-muted/70 transition-shadow has-[input:focus]:inset-ring has-[input:focus]:inset-ring-ring/60",
         controlHeight,
       )}
     >
@@ -177,7 +178,7 @@ function SearchField({
           type="button"
           aria-label="清除搜尋"
           onClick={() => onChange("")}
-          className="relative grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground before:absolute before:-inset-1.5 before:content-[''] hover:text-foreground"
+          className="relative grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground focus-inset before:absolute before:-inset-1.5 before:content-[''] hover:text-foreground"
         >
           <X className="size-3.5" aria-hidden />
         </button>
@@ -196,7 +197,7 @@ function ActiveChip({ label, onClear }: ToolbarChip) {
         type="button"
         onClick={onClear}
         aria-label={`移除篩選：${label}`}
-        className="relative grid size-7 place-items-center rounded-full before:absolute before:-inset-1.5 before:content-[''] hover:bg-foreground/10"
+        className="relative grid size-7 place-items-center rounded-full before:absolute before:-inset-1.5 before:content-[''] focus-inset hover:bg-foreground/10"
       >
         <X className="size-3.5" aria-hidden />
       </button>
@@ -231,7 +232,7 @@ function FilterButton({
       onClick={wide ? undefined : () => setOpen(true)}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full transition-colors before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 before:content-['']",
-        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-foreground/[0.06]",
+        "focus-inset data-[state=open]:bg-foreground/[0.06]",
         inField ? "size-8" : cn(controlHeight, "aspect-square bg-muted/70"),
         count ? "text-link" : "text-muted-foreground hover:text-foreground",
       )}

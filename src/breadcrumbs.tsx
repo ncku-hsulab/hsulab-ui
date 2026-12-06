@@ -46,7 +46,7 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
                     href={item.href}
                     onNavigate={item.onNavigate}
                     back
-                    className="truncate rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="truncate rounded text-muted-foreground hover:text-foreground focus-inset"
                   >
                     {item.label}
                   </AppLink>

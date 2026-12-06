@@ -62,7 +62,7 @@ export function Callout({
     </>
   );
   const target =
-    "flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl py-3.5 pr-12 pl-4 text-left transition-colors hover:bg-muted/40 active:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+    "flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl py-3.5 pr-12 pl-4 text-left transition-colors hover:bg-muted/40 active:bg-muted/60 focus-inset";
   return (
     <li className="relative rounded-2xl bg-card motion-safe:animate-in motion-safe:fade-in-0">
       {href ? (
@@ -78,7 +78,7 @@ export function Callout({
         type="button"
         onClick={onDismiss}
         aria-label={dismissLabel}
-        className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-inset"
       >
         <X className="size-3.5" aria-hidden />
       </button>
@@ -111,7 +111,7 @@ export function CalloutStack({
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="mt-1 inline-flex h-10 items-center rounded-full px-3 text-[15px] text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="mt-1 inline-flex h-10 items-center rounded-full px-3 text-[15px] text-primary hover:bg-muted focus-inset"
         >
           還有 {more} 項
         </button>
