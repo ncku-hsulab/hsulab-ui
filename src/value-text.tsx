@@ -118,7 +118,7 @@ export function ValueText({
               () => toast.error("無法複製，請選取文字。"),
             )
           }
-          className="-ml-2 inline-flex min-h-10 items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+          className="-ml-2 inline-flex min-h-10 items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted"
         >
           {copied ? (
             <Check className="size-4" aria-hidden />

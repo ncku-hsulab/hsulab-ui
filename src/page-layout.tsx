@@ -132,7 +132,7 @@ export function NavButton({
       disabled={disabled || busy}
       data-tour={tour}
       className={cn(
-        "-mr-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[17px] text-link transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:text-muted-foreground/60",
+        "-mr-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[17px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:text-muted-foreground/60",
         strong && "font-semibold",
       )}
     >

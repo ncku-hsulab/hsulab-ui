@@ -1,3 +1,7 @@
+// The grid needs divs (its rows are CSS grid rows inside one surface); ARIA roles give them
+// table semantics instead.
+// oxlint-disable jsx-a11y/prefer-tag-over-role
+
 import { createContext, useContext, type CSSProperties, type ReactNode, type Ref } from "react";
 import { cn } from "./lib/utils.js";
 import { row, sectionGap, type } from "./tokens.js";
@@ -82,6 +86,7 @@ export function DataTable({
         <div
           role="table"
           aria-label={label}
+          aria-colcount={columns.length}
           aria-busy={busy || undefined}
           className={cn(
             sectionGap,
@@ -133,7 +138,7 @@ export function DataTableGroup({
   label?: ReactNode;
   children: ReactNode;
 }) {
-  useTable();
+  const { columns } = useTable();
   return (
     <div role="rowgroup" className={cn("@max-2xl:mb-6 @max-2xl:last:mb-0")}>
       {label && (
@@ -141,12 +146,17 @@ export function DataTableGroup({
           role="row"
           className="flex px-4 pb-1.5 @max-2xl:min-h-7 @max-2xl:items-end @2xl:pt-4 @2xl:pb-1"
         >
-          <span role="rowheader" className={cn("min-w-0 truncate", type.caption)}>
+          <span
+            role="rowheader"
+            aria-colspan={columns.length}
+            className={cn("min-w-0 truncate", type.caption)}
+          >
             {label}
           </span>
         </div>
       )}
-      <div className="@max-2xl:overflow-clip @max-2xl:bg-card @max-2xl:group-surface">
+      {/* Layout only: the rows inside belong to this rowgroup. */}
+      <div role="none" className="@max-2xl:overflow-clip @max-2xl:bg-card @max-2xl:group-surface">
         {children}
       </div>
     </div>
@@ -188,7 +198,9 @@ export function DataTableRow({
 }) {
   const { columns, template } = useTable();
   return (
-    <div ref={ref} data-index={index} className={cn(hairline, className)}>
+    // The wrapper only draws the hairline; its rows (grid, and the phone's compact form, one of
+    // which is display:none at any width) belong to the group.
+    <div ref={ref} role="none" data-index={index} className={cn(hairline, className)}>
       <div
         role="row"
         className={cn(
@@ -217,7 +229,11 @@ export function DataTableRow({
       </div>
       {compact && (
         <div role="row" className="@2xl:hidden">
-          <div role="cell" className={cn("flex items-start gap-3", row.pad, "min-h-12 py-2.5")}>
+          <div
+            role="cell"
+            aria-colspan={columns.length}
+            className={cn("flex items-start gap-3", row.pad, "min-h-12 py-2.5")}
+          >
             <span className="min-w-0 flex-1">
               <span className={cn("block truncate", type.rowLabel)}>{compact.title}</span>
               {compact.subtitle && (

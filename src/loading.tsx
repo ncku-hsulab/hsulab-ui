@@ -143,7 +143,7 @@ export function LoadError({ message, onRetry }: { message?: string; onRetry?: ()
         <button
           type="button"
           onClick={onRetry}
-          className="-mr-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+          className="-mr-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted"
         >
           再試一次
         </button>

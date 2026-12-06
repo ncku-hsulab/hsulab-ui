@@ -239,7 +239,7 @@ export function AutoHeight({
       initial={false}
       animate={{ height }}
       transition={reduced ? { duration: 0 } : spring}
-      // Clip the sliding pages sideways; the padding keeps focus rings visible.
+      // Clip the sliding pages sideways; the padding keeps rounded rows clear of the clip.
       className={cn("-mx-1 overflow-hidden px-1", className)}
     >
       <div ref={inner} className="relative pb-1">

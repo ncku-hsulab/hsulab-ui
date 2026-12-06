@@ -53,7 +53,7 @@ Wrap the workspace layout in `<LazyMotion features={MotionFeatures} strict>`
 
 Portal uses the package's default driver, which owns the History API. TanStack Router owns
 history on the website, so the workspace installs the package's router driver once, in the
-workspace layout (0.2):
+workspace layout (0.1.5):
 
 ```ts
 import { installRouterNavigation } from "@ncku-hsulab/ui/navigation/router-driver";
@@ -72,7 +72,7 @@ driver (`features/workspace/lib/navigation-driver.ts`).
 - `navigation/link` (`AppLink`) calls the app's navigate and prefetches on intent; inside the
   workspace use it, or keep TanStack's `<Link>` and let the driver report.
 
-## 4a. Nested navigation (0.2)
+## 4a. Nested navigation (0.1.5)
 
 One rule for every level (DESIGN.md §7 巢狀導覽, `navigation/stage-motion.ts`). Adopting it:
 
@@ -147,7 +147,7 @@ the scroll indicator under sticky bars, ⓘ within 1 px of the title's centre.
 
 ---
 
-# Loading, rows and selection (branch `loading`, next release)
+# Loading, rows and selection (0.1.5)
 
 DESIGN.md §4.7 (first paint), §4.8 (rows), §6.1 (loading) and §8 (selection) are the rules.
 This section is the adoption checklist for Portal and the website; apply it with the version
@@ -164,11 +164,11 @@ that carries these changes.
 | Hooks | `usePendingPhase(pending)`, `useDelayedPending(pending)` | For anything custom (a calendar grid, a button). |
 | Ceremonies | `PendingIndicator({ pending, label })` | A reserved 16 px spot; spinner only after 300 ms. The only loading mark on sign-in/SSO/ceremony screens. |
 | Lazy code | `DelayedFallback` | Suspense fallback that shows its children after 300 ms (no minimum: Suspense removes it). |
-| Prefetch | `prefetch` module: `setPrefetch(fn)` (each app registers how it loads a page ahead), `prefetchUrl(url)`, `useIntentPrefetch(href)` (handlers: pointer down, touch start, Enter at once; mouse hover or keyboard focus after 80 ms) | Every in-app `Row`/`NavigationRow href` uses it (not with `onNavigate` or `external`). `AppLink` itself does not yet: the navigation rework owns `navigation/`; it should spread `useIntentPrefetch(href)` on `AppLink` so tabs, sidebar and crumbs prefetch too. |
+| Prefetch | `prefetch` module: `setPrefetch(fn)` (each app registers how it loads a page ahead), `prefetchUrl(url)`, `useIntentPrefetch(href)` (handlers: pointer down, touch start, Enter at once; mouse hover or keyboard focus after 80 ms) | Every in-app `Row`/`NavigationRow href` uses it (not with `onNavigate` or `external`). `AppLink` does too (`prefetch={false}` turns it off), so tabs, the sidebar and crumbs prefetch. |
 | `DataState` | deprecated | Same timing and error row as `PageState`, with a `navigation` skeleton. Replace page by page. |
-| First paint | `FocusScreen` and `Row appear` use CSS entrances (`hsl-focus-in`, `hsl-fade`, `hsl-rise`) that play from server HTML; never `opacity: 0` inline. | The `ViewTransition` "first page of a load is still" fix is commit `ea3812a`, carried by the navigation rework (reverted on this branch). |
+| First paint | `FocusScreen` and `Row appear` use CSS entrances (`hsl-focus-in`, `hsl-fade`, `hsl-rise`) that play from server HTML; never `opacity: 0` inline. | `ViewTransition` shows the first page of a load still (no entrance on server HTML). |
 | Rows | `Row`: `truncate` (`auto`/`end`/`middle`), `detailLines` (1 default, 2); label clamps to 2 lines; values are one line; `stack="auto"` now uses a 28rem container query instead of the viewport; trailing controls never wrap. `CopyRow`: `stack` (`auto` puts long values and identifiers under the label as one mono line with the copy button). `ValueText` (`value-text`) for a cut value anywhere else; `Detail` for a row-style second line. | Middle cut keeps `@domain`, an extension or the last 8 characters. Selecting a cut value copies all of it. On a non-interactive row, tapping a cut value opens it in full with 複製. |
-| Selection | base.css: chrome stays unselectable; `p`, `td`, `dd`, `[role=alert]`, mono, `[data-selectable]` are selectable; row values and second lines are marked. `AppLink` and row buttons ignore a click that ends a text selection; row links are `draggable={false}` so dragging selects. | |
+| Selection | base.css: chrome stays unselectable; `p`, `td`, `dd`, `[role=alert]`, mono, `[data-selectable]` are selectable; row values and second lines are marked. Row links and row buttons ignore a click that ends a text selection; row links are `draggable={false}` so dragging selects. | |
 
 ## Portal (`portal/apps/dashboard`)
 
@@ -361,3 +361,17 @@ each page cold (placeholder appears only after 300 ms and matches the page), the
 (instant, no placeholder); fast taps between pages never flash; JavaScript off on a website
 workspace page shows the page (not blank); long values stay one line and open in full on tap;
 drag-select a value on desktop and long-press it on iOS; a selection inside a row does not open it.
+
+---
+
+# Focus and tables (0.1.5)
+
+- **Focus is drawn inside** (DESIGN.md §10.1). Base CSS now draws every `:focus-visible` as a
+  2 px inset outline. In app code, remove `focus-visible:ring-*`, `ring-offset-*`, focus
+  `box-shadow` and positive `outline-offset`; use `focus-inset` (controls), `focus-inset-row`
+  (rows in a rounded group), `focus-inset-within` (a label around a hidden input) and
+  `focus-on-fill` (accent or danger fills). Drop `focus-visible:outline-none` where it hid the
+  default: it now hides the only focus mark.
+- **`DataTable`** (`data-table`) replaces hand-built log tables: one grid for the header and
+  rows on wide containers, list rows (`compact`) below 672 px, with table roles for screen
+  readers.

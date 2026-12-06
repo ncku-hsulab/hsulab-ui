@@ -7,7 +7,6 @@ import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
 import { row, sectionGap, type } from "./tokens.js";
 import { ValueText } from "./value-text.js";
-import { useIntentPrefetch } from "./prefetch.js";
 import { hasSelectionIn, isIdentifier, type TruncateMode } from "./lib/truncate.js";
 
 /*
@@ -244,10 +243,6 @@ export function Row({
   appear = false,
   index = 0,
 }: RowProps) {
-  // In-app pages load ahead on press, or on a hover or focus that stays (DESIGN.md §6.1).
-  const intent = useIntentPrefetch(
-    href !== undefined && !external && !onNavigate ? href : undefined,
-  );
   const showChevron = chevron ?? (href !== undefined && !external);
   const hasValue = value !== undefined && value !== null && value !== false;
   const stacked = hasValue && isLongValue(value, stack);
@@ -365,7 +360,9 @@ export function Row({
       <AppLink
         href={href}
         onNavigate={onNavigate}
-        {...intent}
+        // In-app pages load ahead on press, or on a hover or focus that stays (DESIGN.md §6.1);
+        // not when a section's own navigation opens something other than href.
+        prefetch={!onNavigate}
         // A click that ends a text selection (a drag over a value) does not navigate; dragging
         // across the row selects instead of dragging the link.
         onClick={unlessSelecting}
@@ -535,7 +532,7 @@ export function CopyRow({
       }
       aria-label={copied ? `已複製${name}` : `複製${name}`}
       title={copied ? "已複製" : "複製"}
-      className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
+      className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-inset focus-visible:bg-muted"
     >
       <Mark className={cn("size-4", copied && "text-success")} aria-hidden />
     </button>
@@ -600,7 +597,7 @@ export function RowButton({
       disabled={disabled || busy}
       aria-label={label}
       className={cn(
-        "-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[15px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-50",
+        "-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[15px] transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:opacity-50",
         destructive ? "text-destructive" : "text-link",
       )}
     >
@@ -800,7 +797,7 @@ export function GroupAction({
       onClick={onClick}
       disabled={disabled}
       data-tour={tour}
-      className="-mr-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:text-muted-foreground"
+      className="-mr-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-[15px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:text-muted-foreground"
     >
       {Icon && <Icon className="size-4" aria-hidden />}
       {children}

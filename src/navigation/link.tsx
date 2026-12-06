@@ -61,6 +61,7 @@ export function AppLink({
   href,
   onNavigate,
   back,
+  prefetch = true,
   children,
   ...props
 }: Omit<React.ComponentProps<"a">, "href"> & {
@@ -69,10 +70,12 @@ export function AppLink({
   onNavigate?: () => void;
   /** A link to a parent page (NavigateOptions.back). */
   back?: boolean;
+  /** Load the page ahead on intent (default). Off when `onNavigate` does not open `href`. */
+  prefetch?: boolean;
 }) {
   const navigate = useNavigate();
   // Tabs, the sidebar and breadcrumbs load their page on intent (press, or a short hover/focus).
-  const intent = useIntentPrefetch(href);
+  const intent = useIntentPrefetch(prefetch ? href : undefined);
   return (
     <a
       href={href}

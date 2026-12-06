@@ -9,16 +9,16 @@ navigation, motion, copy). Page templates built from these components are in Por
 
 ## What is in it
 
-| Area                 | Modules                                                                                                                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tokens and base CSS  | `styles.css` (tokens, native-feel base, dialog and keyboard rules), `tokens`                                                                                                                                              |
-| Lists                | `list` (List, Section, Row), `swipe-row`, `drill-list`, `resource-list`, `virtual-list`, `auto-load-row`, `choice-rows`, `data-table`                                                                                     |
-| Headers and bars     | `page-header` (large title that collapses into the bar), `list-toolbar`, `nav-actions` (＋ and ⋯), `phone-nav-bar`, `nav-bar-state`, `tab-intro`                                                                          |
-| Shell and navigation | `app-shell`, `split-panes`, `section-layout`, `page-layout`, `scroll-indicator`, `tab-bar` (+ `tab-model`, `tab-bar-editor`), `navigation/*` (history driver, scroll memory, app back, iOS swipe-back), `view-transition` |
-| Controls             | `segmented`, `number-input`, `hold-button`, `button`, `input`, `switch`, `select`, `checkbox`, …                                                                                                                          |
-| Text                 | `info-tip` (ⓘ), `status-text`, `status-badge`, `callout`, `value-text` (one-line values, middle cut), `lib/format` (dates and ranges)                                                                                     |
-| Loading              | `loading` (`PageState`, `PendingIndicator`, `DelayedFallback`, timing hooks), `skeleton` (`ListSkeleton`, `StatSkeleton`, `DetailHeaderSkeleton`)                                                                         |
-| Overlays             | `dialog`, `sheet` (`avoidKeyboard`), `flow-dialog`, `confirm-dialog`, `deletion-review`, `focus-screen`, `popover`, `dropdown-menu`, `tooltip`, `sonner`                                                                  |
+| Area                 | Modules                                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tokens and base CSS  | `styles.css` (tokens, native-feel base, dialog and keyboard rules), `tokens`                                                                                                                                                                      |
+| Lists                | `list` (List, Section, Row), `swipe-row`, `drill-list`, `resource-list`, `virtual-list`, `auto-load-row`, `choice-rows`, `data-table`                                                                                                             |
+| Headers and bars     | `page-header` (large title that collapses into the bar), `list-toolbar`, `nav-actions` (＋ and ⋯), `phone-nav-bar`, `nav-bar-state`, `tab-intro`                                                                                                  |
+| Shell and navigation | `app-shell`, `split-panes`, `section-layout`, `page-layout`, `scroll-indicator`, `tab-bar` (+ `tab-model`, `tab-bar-editor`), `navigation/*` (history driver, router driver, nested levels, `nav-stack`, `link` with prefetch), `view-transition` |
+| Controls             | `segmented`, `number-input`, `hold-button`, `button`, `input`, `switch`, `select`, `checkbox`, …                                                                                                                                                  |
+| Text                 | `info-tip` (ⓘ), `status-text`, `status-badge`, `callout`, `value-text` (one-line values, middle cut), `lib/format` (dates and ranges)                                                                                                             |
+| Loading              | `loading` (`PageState`, `PendingIndicator`, `DelayedFallback`, timing hooks), `skeleton` (`ListSkeleton`, `StatSkeleton`, `DetailHeaderSkeleton`)                                                                                                 |
+| Overlays             | `dialog`, `sheet` (`avoidKeyboard`), `flow-dialog`, `confirm-dialog`, `deletion-review`, `focus-screen`, `popover`, `dropdown-menu`, `tooltip`, `sonner`                                                                                          |
 
 Import by path: `import { Row } from "@ncku-hsulab/ui/list"`.
 
@@ -36,7 +36,7 @@ Import by path: `import { Row } from "@ncku-hsulab/ui/list"`.
    pass it as a BuildKit secret, never as a build arg or `ENV`:
    `RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN bun install`.
 
-2. Pin an exact version: `"@ncku-hsulab/ui": "0.1.4"`.
+2. Pin an exact version: `"@ncku-hsulab/ui": "0.1.5"`.
 3. CSS, after Tailwind and tw-animate-css: `@import "@ncku-hsulab/ui/styles.css";`. It carries
    an `@source` for its own `dist`, so Tailwind generates the classes the components use.
 4. Wrap the app in Motion's `LazyMotion` with `MotionFeatures` (`@ncku-hsulab/ui/lib/motion-features`)
@@ -51,7 +51,7 @@ An app whose router owns history (TanStack Router) installs its own navigation d
 
 ```sh
 bun install
-bun run check        # format, lint, types, tests
+bun run check        # format, lint, types, tests (bun test --isolate)
 bun run build        # dist/ (ESM + .d.ts + CSS)
 bun run sync ../portal/apps/dashboard   # try a build in an app without publishing
 ```
