@@ -64,7 +64,9 @@ let current: Entry = { key: "", index: 0 };
 /** The URL of each entry of this tab's session, by index (sessionStorage survives a reload). */
 let stack: string[] = [];
 let appBackUntil = 0;
-let motion: NavigationMotion = { kind: "initial", animate: true, direction: 0, seq: 0 };
+// The first page of a load is shown still: it is already on screen (server HTML, or the app's
+// first frame), and an entrance would send it transparent until JavaScript runs.
+let motion: NavigationMotion = { kind: "initial", animate: false, direction: 0, seq: 0 };
 const listeners = new Set<() => void>();
 
 function readStack(): string[] {
