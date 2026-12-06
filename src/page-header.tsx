@@ -181,8 +181,11 @@ export function PageHeader({
     return (
       <header className={cn("flex min-w-0 flex-1 items-center gap-2", className)}>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="flex shrink-0 items-center text-[17px] leading-tight font-semibold">
-            <h1 ref={heading}>{title}</h1>
+          {/* The ⓘ in the title's line box, never a flex item: it centres on the text. */}
+          <span className="shrink-0 text-[17px] leading-tight font-semibold">
+            <h1 ref={heading} className="inline">
+              {title}
+            </h1>
             {shownInfo && <InfoTip label={shownInfo.label}>{shownInfo.content}</InfoTip>}
           </span>
           {subtitle && (

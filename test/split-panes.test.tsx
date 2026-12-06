@@ -34,9 +34,16 @@ test("PageHeader in a pane: a small title with its ⓘ, no breadcrumbs or large 
       ]}
     />,
   );
-  expect(html).toContain("<h1>收件匣</h1>");
+  expect(html).toContain(">收件匣</h1>");
   expect(html).toContain("text-[17px]");
   expect(html).not.toContain("我的工作區");
+  // The ⓘ sits in the title's line box, an empty inline block raised from the title's baseline
+  // (2026-12-07: as a flex item nudged by 0.115em it sat 2 px high beside 17 px titles).
+  const tip = /<span class="([^"]*)" data-info-tip="">/.exec(html)?.[1] ?? "";
+  expect(tip).toContain("inline-block");
+  expect(tip).toContain("align-[calc(0.36em_-_max(14px,0.64em)/2)]");
+  expect(tip).not.toContain("translate-y");
+  expect(html).toMatch(/<h1 class="inline">收件匣<\/h1>⁠<span class="[^"]*" data-info-tip/);
 });
 
 test("an empty pane is an icon, one line and a caption", () => {

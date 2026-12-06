@@ -157,10 +157,19 @@ export function Segmented<T extends string>({
           >
             {/* The label at both weights in one cell: changing the choice never shifts the
                 segments (the bold copy only holds the width). */}
-            <span className={cn("col-start-1 row-start-1", on && "font-medium")}>
+            {/* A label may carry a mark before its text (a live dot): laid out in a row. */}
+            <span
+              className={cn(
+                "col-start-1 row-start-1 inline-flex items-center gap-1.5",
+                on && "font-medium",
+              )}
+            >
               {option.label}
             </span>
-            <span aria-hidden className="invisible col-start-1 row-start-1 h-0 font-medium">
+            <span
+              aria-hidden
+              className="invisible col-start-1 row-start-1 inline-flex h-0 items-center gap-1.5 font-medium"
+            >
               {option.label}
             </span>
           </button>
