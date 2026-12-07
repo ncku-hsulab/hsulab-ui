@@ -197,3 +197,38 @@ test("useContentSwap: holds a shown placeholder its minimum, then fades; fast sw
     jest.useRealTimers();
   }
 });
+
+test("a page that arrives while its Suspense placeholder shows takes over without a gap", async () => {
+  const [{ act }, { createRoot }, { DelayedFallback }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("../src/loading"),
+  ]);
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  try {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const placeholder = () => host.querySelector(".bg-placeholder") !== null;
+    await act(() => root.render(<DelayedFallback>{skeleton}</DelayedFallback>));
+    await act(() => void jest.advanceTimersByTime(350));
+    expect(placeholder()).toBe(true);
+    // The code arrived; the data is still loading: the page's placeholder is there at once.
+    await act(() => root.render(<PageState status="loading" skeleton={skeleton} />));
+    expect(placeholder()).toBe(true);
+    await act(() =>
+      root.render(
+        <PageState status="ready" skeleton={skeleton}>
+          <p id="content">內容</p>
+        </PageState>,
+      ),
+    );
+    // The placeholder keeps its minimum (counted from the fallback's), then the content fades in.
+    await act(() => void jest.advanceTimersByTime(300));
+    expect(host.querySelector("#content")?.parentElement?.className).toContain("hsl-fade");
+    await act(() => root.unmount());
+  } finally {
+    jest.useRealTimers();
+  }
+});

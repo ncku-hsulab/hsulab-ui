@@ -37,12 +37,18 @@ export {
  */
 export function usePendingPhase(
   pending: boolean,
-  { delay = LOADING_DELAY_MS, minimum = LOADING_MIN_MS } = {},
+  {
+    delay = LOADING_DELAY_MS,
+    minimum = LOADING_MIN_MS,
+    shownSince,
+  }: { delay?: number; minimum?: number; shownSince?: number } = {},
 ): PendingPhase {
-  const [phase, setPhase] = useState<PendingPhase>("idle");
+  // A placeholder handed over (shownSince) is on screen from the first render, never re-delayed.
+  const handed = useRef(shownSince).current;
+  const [phase, setPhase] = useState<PendingPhase>(handed === undefined ? "idle" : "shown");
   const gate = useRef<PendingGate | null>(null);
   useEffect(() => {
-    const own = createPendingGate({ delay, minimum, onChange: setPhase });
+    const own = createPendingGate({ delay, minimum, onChange: setPhase, shownSince: handed });
     gate.current = own;
     return () => {
       own.dispose();
@@ -142,10 +148,13 @@ export function PageState({
   children?: ReactNode;
   className?: string;
 }) {
-  const phase = usePendingPhase(status === "loading");
+  // A page whose code was still downloading had its placeholder on screen (DelayedFallback):
+  // this one takes over at once, keeps the minimum from when that one appeared, and fades.
+  const [handoff] = useState(fallbackShownSince);
+  const phase = usePendingPhase(status === "loading", { shownSince: handoff });
   const inGroup = useContext(InSection);
   // Content that replaces a placeholder fades in; content that was there at once does not.
-  const [replaced, setReplaced] = useState(false);
+  const [replaced, setReplaced] = useState(handoff !== undefined);
   const showing = placeholderVisible(phase);
   if (showing && !replaced) setReplaced(true);
   if (inGroup) {
@@ -271,12 +280,29 @@ export function DelayedSpinner({
   );
 }
 
+/** Suspense placeholders on screen now, with when each appeared (client only). */
+const fallbacks = new Set<{ at: number }>();
+
+/** When the oldest visible Suspense placeholder appeared, if one is on screen. */
+function fallbackShownSince(): number | undefined {
+  let since: number | undefined;
+  for (const shown of fallbacks) since = since === undefined ? shown.at : Math.min(since, shown.at);
+  return since;
+}
+
 /**
  * A Suspense fallback (a page's code still downloading) that shows `children` only after
- * LOADING_DELAY_MS. Suspense removes a fallback as soon as the code arrives, so the minimum
- * cannot apply here; a router's own pending settings (pendingMs / pendingMinMs) can.
+ * LOADING_DELAY_MS. Suspense removes a fallback as soon as the code arrives; a `PageState` that
+ * mounts while it is on screen (the page that arrived) takes over: its own placeholder at once if
+ * the data is still loading (no blank gap), the minimum counted from the fallback's, then a fade.
  */
 export function DelayedFallback({ children }: { children: ReactNode }) {
   const visible = useDelayedPending(true, { minimum: 0 });
+  useEffect(() => {
+    if (!visible) return;
+    const shown = { at: Date.now() };
+    fallbacks.add(shown);
+    return () => void fallbacks.delete(shown);
+  }, [visible]);
   return <div aria-busy="true">{visible && <div className="hsl-fade">{children}</div>}</div>;
 }

@@ -408,3 +408,7 @@ DESIGN.md §6.1 (按鈕裡的轉圈也等 300 ms) and §8. Same `LOADING_DELAY_M
   different components, so one `PageState` cannot span both (a loading frame, then a
   `SectionLayout` with its own header): keep the loading state while `hold`, and put `fade` on
   the ready content's wrapper. Same timing as `PageState`.
+- **Code then data**: a `PageState` that mounts while a `DelayedFallback` placeholder is on screen
+  (the lazy page that just arrived) takes over at once: its own placeholder with no blank gap
+  while the data loads, the minimum counted from the fallback's, then the fade. Nothing to change
+  in apps that already use `DelayedFallback` for route code.

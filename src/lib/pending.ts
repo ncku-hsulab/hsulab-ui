@@ -21,6 +21,8 @@ export type PendingGateOptions = {
   delay?: number;
   minimum?: number;
   onChange: (phase: PendingPhase) => void;
+  /** Start as `shown` since this time: a placeholder already on screen hands over to this one. */
+  shownSince?: number;
   /** Injected for tests; defaults to the global timers and clock. */
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
@@ -39,13 +41,14 @@ export function createPendingGate({
   delay = LOADING_DELAY_MS,
   minimum = LOADING_MIN_MS,
   onChange,
+  shownSince,
   setTimer = (run, ms) => setTimeout(run, ms),
   clearTimer = (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
   now = () => Date.now(),
 }: PendingGateOptions): PendingGate {
-  let phase: PendingPhase = "idle";
+  let phase: PendingPhase = shownSince === undefined ? "idle" : "shown";
   let timer: unknown = null;
-  let shownAt = 0;
+  let shownAt = shownSince ?? 0;
 
   const go = (next: PendingPhase) => {
     if (next === phase) return;
