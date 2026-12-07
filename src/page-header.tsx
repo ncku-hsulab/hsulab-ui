@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMediaQuery } from "./hooks/use-media-query.js";
+import { useDelayedPending } from "./loading.js";
 import { cn } from "./lib/utils.js";
 import { Bleed } from "./bleed.js";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs.js";
@@ -52,7 +53,8 @@ const BAR_QUERY = "(max-width: 1023.98px)";
  *   large title has scrolled away.
  * - `status`: a pill beside the title. `subtitle`: one short line under it. `copyId`: an ID
  *   to copy, in mono.
- * - `refreshing`: a background read is running: a small spinner in a space kept for it.
+ * - `refreshing`: a background read is running: a small spinner in a space kept for it, shown
+ *   only when the read lasts past 300 ms.
  * - `navTitle`: the bar's text when `title` is not plain text.
  * - `size="medium"`: a smaller title, for a page beside a list (a mail folder).
  * - `layout="pane"`: desktop split views (`SplitPanes`): no large title or breadcrumbs above
@@ -70,7 +72,7 @@ export function PageHeader({
   status,
   subtitle,
   copyId,
-  refreshing,
+  refreshing: refreshingNow = false,
   phoneTitle = "bar",
   size = "large",
   layout = "page",
@@ -90,6 +92,9 @@ export function PageHeader({
   layout?: "page" | "pane";
   className?: string;
 }) {
+  // A background read shows its spinner only past 300 ms, like every other (DESIGN.md §6.1): a
+  // cached page revisited never flashes one.
+  const refreshing = useDelayedPending(refreshingNow);
   const plain = navTitle ?? (typeof title === "string" ? title : undefined);
   // A product's own page (我的工作區 › 帳號安全) has no back link; deeper pages do.
   const section = useContext(SectionCrumbs);

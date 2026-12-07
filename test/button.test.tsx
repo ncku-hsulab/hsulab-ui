@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, jest, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button } from "../src/button";
 import { NavButton } from "../src/page-layout";
+import { PageHeader } from "../src/page-header";
 
 beforeAll(() => GlobalRegistrator.register());
 afterAll(() => GlobalRegistrator.unregister());
@@ -121,6 +122,33 @@ test("NavButton: busy blocks presses at once, greys only after 300 ms", async ()
     await ui.advance(300);
     expect(ui.host.querySelector("button")?.disabled).toBe(true);
     expect(ui.spinner()).toBe(true);
+    await ui.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("PageHeader: a background refresh shows its spinner only past 300 ms", async () => {
+  jest.useFakeTimers();
+  try {
+    const ui = await mount();
+    const visible = () =>
+      [...ui.host.querySelectorAll(".animate-spin")].some(
+        (e) => !e.closest(".invisible") && !e.classList.contains("invisible"),
+      );
+    const draw = (refreshing: boolean) =>
+      ui.render(<PageHeader title="成員" refreshing={refreshing} />);
+    // A cached page revisited: its refresh is done within 300 ms, no spinner at all.
+    await draw(true);
+    expect(visible()).toBe(false);
+    await ui.advance(250);
+    await draw(false);
+    await ui.advance(500);
+    expect(visible()).toBe(false);
+    // A slow refresh: the spinner shows at 300 ms.
+    await draw(true);
+    await ui.advance(300);
+    expect(visible()).toBe(true);
     await ui.unmount();
   } finally {
     jest.useRealTimers();

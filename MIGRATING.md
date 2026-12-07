@@ -389,6 +389,8 @@ DESIGN.md §6.1 (按鈕裡的轉圈也等 300 ms) and §8. Same `LOADING_DELAY_M
   it settles, so a double press runs the action once even before the app re-renders. Replace
   `disabled={busy}` + `{busy && <Loader2 …/>}` with `pending={busy}`: `disabled` still dims at
   once, which is a flash for a fast action.
+- **`PageHeader` `refreshing`** waits the same 300 ms: a cached page revisited no longer
+  flashes its background-refresh spinner. Nothing to change in apps.
 - **`DelayedSpinner({ pending, fallback?, label?, className? })`** (`loading`) for a control that
   is not a `Button`; `fallback` is the control's own icon until the spinner shows. Sized by its
   container; pass `size-4` outside a `Button`.
