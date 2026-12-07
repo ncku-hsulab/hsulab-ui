@@ -397,3 +397,9 @@ DESIGN.md §6.1 (按鈕裡的轉圈也等 300 ms) and §8. Same `LOADING_DELAY_M
   at once; the dimmed state and the spinner wait 300 ms. `AutoLoadRow` drops 「載入中…」 for a
   delayed spinner.
 - Delete an app's own copy of a delayed spinner (Portal: `features/auth/components/delayed-spinner.tsx`).
+- **`PageState` inside a `Section`**: part of a group that loads on its own (a sheet's member
+  list, an overview's group) goes through `PageState` too, with `RowSkeleton`s as `skeleton` and
+  rows as children. The caption and surface stay; it renders only `li`s; each row fades itself
+  (`Row`, `CopyRow`, `ToggleRow`, `RowSkeleton` read the fade from `PageState`). An error is a
+  row (`LoadError row`). Replace hand-made `isPending ? <RowSkeleton/> : rows` and
+  「正在讀取…」 rows with it.

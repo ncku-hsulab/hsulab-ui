@@ -1,10 +1,11 @@
 import { Check, ChevronRight, Copy, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Switch } from "./switch.js";
 import { AppLink } from "./navigation/link.js";
 import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
+import { InSection, useRowFade } from "./lib/group-context.js";
 import { DelayedSpinner, useDelayedPending } from "./loading.js";
 import { row, sectionGap, type } from "./tokens.js";
 import { ValueText } from "./value-text.js";
@@ -24,8 +25,6 @@ import { hasSelectionIn, isIdentifier, type TruncateMode } from "./lib/truncate.
  * Every row is 44 px or taller, adapts from phone to desktop on its own and takes its ⓘ through
  * `info`. Feature code never draws its own row, group surface or hairline.
  */
-
-const InSection = createContext(false);
 
 /** Whether rows render inside a Section (choice rows wrap themselves otherwise). */
 export const useInGroup = () => useContext(InSection);
@@ -246,6 +245,7 @@ export function Row({
 }: RowProps) {
   const pending = Boolean(busy);
   const slow = useDelayedPending(pending);
+  const fade = useRowFade();
   const showChevron = chevron ?? (href !== undefined && !external);
   const hasValue = value !== undefined && value !== null && value !== false;
   const stacked = hasValue && isLongValue(value, stack);
@@ -397,7 +397,7 @@ export function Row({
   const Item = as === "div" ? "div" : "li";
   return (
     <Item
-      className={cn("@container", appear && "hsl-rise")}
+      className={cn("@container", appear ? "hsl-rise" : fade)}
       style={
         appear && index > 0
           ? ({ "--hsl-delay": `${Math.min(index, 8) * 35}ms` } as React.CSSProperties)
@@ -501,6 +501,7 @@ export function CopyRow({
   /** Under the label (`true`), at the end (`false`), or by length and shape (`"auto"`). */
   stack?: "auto" | boolean;
 }) {
+  const fade = useRowFade();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -537,7 +538,7 @@ export function CopyRow({
     </button>
   );
   return (
-    <li className="@container">
+    <li className={cn("@container", fade)}>
       <div className={cn("group relative flex w-full items-center gap-3", row.pad)}>
         {icon && <RowIcon icon={icon} />}
         <span className={row.body}>
@@ -635,8 +636,9 @@ export function ToggleRow({
   const name = typeof label === "string" ? label : "這個設定";
   const pending = Boolean(busy);
   const slow = useDelayedPending(pending);
+  const fade = useRowFade();
   return (
-    <li>
+    <li className={fade}>
       <div className={cn("flex w-full items-center gap-3", row.pad)}>
         {icon && <RowIcon icon={icon} />}
         <span className={row.body}>

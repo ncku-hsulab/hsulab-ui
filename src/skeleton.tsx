@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { cn } from "./lib/utils.js";
+import { useRowFade } from "./lib/group-context.js";
 import { row, sectionGap } from "./tokens.js";
 
 /*
@@ -84,8 +85,9 @@ export function RowSkeleton({
   chevron = false,
 }: RowSkeletonShape & { index?: number }) {
   const pick = (list: string[]) => list[index % list.length]!;
+  const fade = useRowFade();
   return (
-    <li aria-hidden className={cn("flex w-full items-center gap-3", row.pad)}>
+    <li aria-hidden className={cn("flex w-full items-center gap-3", row.pad, fade)}>
       {leading === "icon" && <span className={cn(row.iconTile, "bg-placeholder")} />}
       {leading === "avatar" && <span className="size-10 shrink-0 rounded-full bg-placeholder" />}
       <span className={row.body}>

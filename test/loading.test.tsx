@@ -116,3 +116,48 @@ test("in the browser: fast loads show nothing; slow ones show, hold, then fade c
     jest.useRealTimers();
   }
 });
+
+test("inside a group: rows only, the caption stays, rows that replace a placeholder fade", async () => {
+  const [{ act }, { createRoot }, { Section, ValueRow }, { RowSkeleton }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("../src/list"),
+    import("../src/skeleton"),
+  ]);
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  try {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const render = (status: "loading" | "ready" | "error") =>
+      act(() =>
+        root.render(
+          <Section caption="成員">
+            <PageState status={status} skeleton={<RowSkeleton leading="avatar" />}>
+              {status === "ready" && <ValueRow label="王小明" />}
+            </PageState>
+          </Section>,
+        ),
+      );
+    const list = () => host.querySelector("ul")!;
+    const onlyItems = () => [...list().children].every((child) => child.tagName === "LI");
+    await render("loading");
+    expect(host.querySelector("h2")?.textContent).toBe("成員");
+    expect(onlyItems()).toBe(true);
+    expect(host.querySelector(".bg-placeholder")).toBeNull();
+    await act(() => void jest.advanceTimersByTime(300));
+    expect(host.querySelector(".bg-placeholder")?.closest("li")?.className).toContain("hsl-fade");
+    await render("ready");
+    await act(() => void jest.advanceTimersByTime(300));
+    expect(onlyItems()).toBe(true);
+    expect(list().textContent).toContain("王小明");
+    expect(list().querySelector("li")?.className).toContain("hsl-fade");
+    await render("error");
+    expect(list().querySelector("li[role=alert]")).not.toBeNull();
+    expect(list().querySelector(".group-surface")).toBeNull();
+    await act(() => root.unmount());
+  } finally {
+    jest.useRealTimers();
+  }
+});

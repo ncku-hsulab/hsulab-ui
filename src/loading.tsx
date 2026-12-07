@@ -1,5 +1,5 @@
 import { CircleAlert, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "./lib/utils.js";
 import {
   createPendingGate,
@@ -10,6 +10,7 @@ import {
   type PendingPhase,
 } from "./lib/pending.js";
 import { clampRows } from "./skeleton.js";
+import { InSection, RowFade } from "./lib/group-context.js";
 
 export {
   INTENT_HOVER_MS,
@@ -90,6 +91,14 @@ export type PageStatus = "loading" | "error" | "ready";
  *
  * Children render only when `status` is "ready" (pass them conditionally). Data already in the
  * cache is "ready" on the first render: no placeholder, no fade.
+ *
+ * Inside a Section (part of a group loads on its own), the same rules hold with rows: the
+ * group's caption and surface stay, `skeleton` is `RowSkeleton`s, the children are rows, and
+ * each row fades itself (a group's `ul` can hold nothing but rows).
+ *
+ *   <Section caption="成員">
+ *     <PageState status={…} skeleton={<RowSkeleton leading="avatar" />}>{rows}</PageState>
+ *   </Section>
  */
 export function PageState({
   status,
@@ -113,10 +122,24 @@ export function PageState({
   className?: string;
 }) {
   const phase = usePendingPhase(status === "loading");
+  const inGroup = useContext(InSection);
   // Content that replaces a placeholder fades in; content that was there at once does not.
   const [replaced, setReplaced] = useState(false);
   const showing = placeholderVisible(phase);
   if (showing && !replaced) setReplaced(true);
+  if (inGroup) {
+    if (status === "error") return <LoadError message={message} onRetry={onRetry} row />;
+    if (status === "loading" || showing)
+      return (
+        <>
+          <li aria-busy="true" className="sr-only">
+            <output>{label}</output>
+          </li>
+          {showing && <RowFade.Provider value>{skeleton}</RowFade.Provider>}
+        </>
+      );
+    return <RowFade.Provider value={replaced}>{children}</RowFade.Provider>;
+  }
   if (status === "error") return <LoadError message={message} onRetry={onRetry} />;
   if (status === "loading" || showing)
     return (
@@ -128,12 +151,27 @@ export function PageState({
   return <div className={cn(replaced && "hsl-fade", className)}>{children}</div>;
 }
 
-/** A load that failed (§6 level 3): one line in the content area and one action. */
-export function LoadError({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+/**
+ * A load that failed (§6 level 3): one line in the content area and one action. `row`: a row
+ * inside a group (the group already draws the surface).
+ */
+export function LoadError({
+  message,
+  onRetry,
+  row = false,
+}: {
+  message?: string;
+  onRetry?: () => void;
+  row?: boolean;
+}) {
+  const Item = row ? "li" : "div";
   return (
-    <div
+    <Item
       role="alert"
-      className="flex min-h-12 items-center gap-3 bg-card px-4 py-2.5 group-surface"
+      className={cn(
+        "flex min-h-12 items-center gap-3 px-4 py-2.5",
+        !row && "bg-card group-surface",
+      )}
     >
       <CircleAlert className="size-[18px] shrink-0 text-destructive" aria-hidden />
       <p className="min-w-0 flex-1 text-[15px] leading-[1.35]">
@@ -148,7 +186,7 @@ export function LoadError({ message, onRetry }: { message?: string; onRetry?: ()
           再試一次
         </button>
       )}
-    </div>
+    </Item>
   );
 }
 
