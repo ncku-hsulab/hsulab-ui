@@ -64,6 +64,27 @@ export function useDelayedPending(
   return placeholderVisible(usePendingPhase(pending, options));
 }
 
+/**
+ * PageState's timing for a page whose loading and ready states are different components (a
+ * loading frame, then a layout that draws its own header), so one PageState cannot span both:
+ *
+ *   const swap = useContentSwap(!user);
+ *   if (!user || swap.hold) return <><PageHeader …/><PageState status="loading" skeleton={…} /></>;
+ *   return <div className={swap.fade}><SectionLayout …/></div>;
+ *
+ * `hold`: keep showing the loading state (its placeholder has not had LOADING_MIN_MS yet).
+ * `fade`: the class for the ready content's wrapper, set only when a placeholder showed.
+ */
+export function useContentSwap(pending: boolean): { hold: boolean; fade: string | undefined } {
+  const phase = usePendingPhase(pending);
+  const [replaced, setReplaced] = useState(false);
+  if (placeholderVisible(phase) && !replaced) setReplaced(true);
+  return {
+    hold: phase === "holding",
+    fade: replaced && !pending && phase === "idle" ? "hsl-fade" : undefined,
+  };
+}
+
 /** Last known counts, in memory for this page load only (never stored: DESIGN.md §6.1). */
 const counts = new Map<string, number>();
 

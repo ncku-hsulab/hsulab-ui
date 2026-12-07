@@ -404,3 +404,7 @@ DESIGN.md §6.1 (按鈕裡的轉圈也等 300 ms) and §8. Same `LOADING_DELAY_M
   `PageState`). An error is a
   row (`LoadError row`). Replace hand-made `isPending ? <RowSkeleton/> : rows` and
   「正在讀取…」 rows with it.
+- **`useContentSwap(pending)`** (`loading`) for a page whose loading and ready states are
+  different components, so one `PageState` cannot span both (a loading frame, then a
+  `SectionLayout` with its own header): keep the loading state while `hold`, and put `fade` on
+  the ready content's wrapper. Same timing as `PageState`.

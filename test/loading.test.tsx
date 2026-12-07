@@ -161,3 +161,39 @@ test("inside a group: rows only, the caption stays, rows that replace a placehol
     jest.useRealTimers();
   }
 });
+
+test("useContentSwap: holds a shown placeholder its minimum, then fades; fast swaps stay still", async () => {
+  const [{ act }, { createRoot }, { useContentSwap }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("../src/loading"),
+  ]);
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  try {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    function Probe({ pending }: { pending: boolean }) {
+      const swap = useContentSwap(pending);
+      return <p data-hold={String(swap.hold)} data-fade={swap.fade ?? ""} />;
+    }
+    const render = (pending: boolean) => act(() => root.render(<Probe pending={pending} />));
+    const state = () => host.querySelector("p")!;
+    await render(true);
+    await act(() => void jest.advanceTimersByTime(100));
+    await render(false);
+    expect(state().dataset.hold).toBe("false");
+    expect(state().dataset.fade).toBe("");
+    await render(true);
+    await act(() => void jest.advanceTimersByTime(320));
+    await render(false);
+    expect(state().dataset.hold).toBe("true");
+    await act(() => void jest.advanceTimersByTime(300));
+    expect(state().dataset.hold).toBe("false");
+    expect(state().dataset.fade).toBe("hsl-fade");
+    await act(() => root.unmount());
+  } finally {
+    jest.useRealTimers();
+  }
+});
