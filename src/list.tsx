@@ -720,7 +720,7 @@ export function ChoiceRow({
             {detail && <span className={cn("mt-0.5 block", type.secondary)}>{detail}</span>}
           </span>
           <Check
-            className={cn("size-5 shrink-0 text-link", !selected && "invisible")}
+            className={cn("size-5 shrink-0 text-primary", !selected && "invisible")}
             aria-hidden
             strokeWidth={2.5}
           />

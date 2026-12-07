@@ -36,8 +36,9 @@
   --border: #e3e1d9;
   --input: #d9d7ce;
   --ring: #4b7a5c;
-  /* Links must read as links against near-black body text; also the nav bar's tint. */
-  --link: #1d7a4c;
+  /* Text buttons, nav icons, action rows: ink, like the text (2026-12-08). Brand green stays on
+     filled primary buttons; an inline link in prose is told apart by its underline, not a colour. */
+  --link: #191c18;
   --marker: #cdf04f;
   /* Loading placeholders (DESIGN.md §6.1): a quiet fill that reads on the page and on a card. */
   --placeholder: rgb(25 28 24 / 0.06);
