@@ -182,6 +182,37 @@ export function PendingIndicator({
 }
 
 /**
+ * A button's or a row's spinner (DESIGN.md §6.1, §8): only when `pending` lasts past
+ * LOADING_DELAY_MS, then for at least LOADING_MIN_MS, so a fast action never flashes one. Until
+ * then the spot shows `fallback` (the button's own icon) or nothing. Still under reduced motion.
+ * Sized by its container (a `Button` sizes its icons); pass `size-4` elsewhere.
+ * `Button`'s `pending` uses it; use it directly only for a control that is not a `Button`.
+ */
+export function DelayedSpinner({
+  pending,
+  fallback = null,
+  label,
+  className,
+}: {
+  pending: boolean;
+  fallback?: ReactNode;
+  /** Announced when the spinner shows; omit when the control already says it is busy. */
+  label?: string;
+  className?: string;
+}) {
+  if (!useDelayedPending(pending)) return fallback;
+  return (
+    <Loader2
+      aria-hidden={label ? undefined : true}
+      aria-label={label}
+      role={label ? "img" : undefined}
+      data-slot="spinner"
+      className={cn("shrink-0 animate-spin motion-reduce:animate-none", className)}
+    />
+  );
+}
+
+/**
  * A Suspense fallback (a page's code still downloading) that shows `children` only after
  * LOADING_DELAY_MS. Suspense removes a fallback as soon as the code arrives, so the minimum
  * cannot apply here; a router's own pending settings (pendingMs / pendingMinMs) can.

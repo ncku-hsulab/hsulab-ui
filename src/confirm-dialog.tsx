@@ -1,5 +1,5 @@
-import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { DelayedSpinner, useDelayedPending } from "./loading.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,8 +40,11 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
 }) {
+  // Presses stop at once; the dimmed cancel and the spinner wait for a slow action (§6.1).
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+    <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -49,17 +52,17 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={slow}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
-            disabled={busy}
-            aria-busy={busy || undefined}
+            aria-disabled={pending || undefined}
+            aria-busy={pending || undefined}
             onClick={(event) => {
               event.preventDefault();
-              onConfirm();
+              if (!pending) onConfirm();
             }}
           >
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            <DelayedSpinner pending={pending} />
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

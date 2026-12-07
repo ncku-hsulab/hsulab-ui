@@ -1,10 +1,11 @@
-import { Check, ChevronRight, Copy, Loader2, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Copy, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Switch } from "./switch.js";
 import { AppLink } from "./navigation/link.js";
 import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
+import { DelayedSpinner, useDelayedPending } from "./loading.js";
 import { row, sectionGap, type } from "./tokens.js";
 import { ValueText } from "./value-text.js";
 import { hasSelectionIn, isIdentifier, type TruncateMode } from "./lib/truncate.js";
@@ -243,6 +244,8 @@ export function Row({
   appear = false,
   index = 0,
 }: RowProps) {
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
   const showChevron = chevron ?? (href !== undefined && !external);
   const hasValue = value !== undefined && value !== null && value !== false;
   const stacked = hasValue && isLongValue(value, stack);
@@ -324,12 +327,7 @@ export function Row({
             </span>
           )}
         </span>
-        {busy && (
-          <Loader2
-            className="size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-            aria-label="處理中"
-          />
-        )}
+        <DelayedSpinner pending={pending} label="處理中" className="size-4 text-muted-foreground" />
         {trailing && <span className="flex shrink-0 items-center">{trailing}</span>}
         {showChevron && (
           <ChevronRight className="-mr-1 size-4 shrink-0 text-muted-foreground/70" aria-hidden />
@@ -379,10 +377,11 @@ export function Row({
       <button
         type="button"
         onClick={(event) => {
-          if (hasSelectionIn(event.currentTarget)) return;
+          if (pending || hasSelectionIn(event.currentTarget)) return;
           onClick();
         }}
-        disabled={disabled || busy}
+        disabled={disabled || slow}
+        aria-disabled={pending || undefined}
         data-tour={tour}
         className={cn(rowClass, row.interactive, "disabled:cursor-default")}
       >
@@ -590,18 +589,22 @@ export function RowButton({
   /** A fuller accessible name (「登出 iPhone」). */
   label?: string;
 }) {
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
   return (
     <button
       type="button"
-      onClick={onClick}
-      disabled={disabled || busy}
+      onClick={() => !pending && onClick()}
+      disabled={disabled || slow}
+      aria-disabled={pending || undefined}
+      aria-busy={pending || undefined}
       aria-label={label}
       className={cn(
         "-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[15px] transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:opacity-50",
         destructive ? "text-destructive" : "text-link",
       )}
     >
-      {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+      <DelayedSpinner pending={pending} className="size-4" />
       {children}
     </button>
   );
@@ -630,6 +633,8 @@ export function ToggleRow({
 }) {
   const id = useId();
   const name = typeof label === "string" ? label : "這個設定";
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
   return (
     <li>
       <div className={cn("flex w-full items-center gap-3", row.pad)}>
@@ -658,17 +663,17 @@ export function ToggleRow({
               </label>
             )}
           </span>
-          {busy && (
-            <Loader2
-              className="size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-              aria-label="處理中"
-            />
-          )}
+          <DelayedSpinner
+            pending={pending}
+            label="處理中"
+            className="size-4 text-muted-foreground"
+          />
           <Switch
             id={id}
             checked={checked}
-            disabled={disabled || busy}
-            onCheckedChange={onChange}
+            disabled={disabled || slow}
+            aria-busy={pending || undefined}
+            onCheckedChange={(value) => !pending && onChange(value)}
           />
         </span>
       </div>

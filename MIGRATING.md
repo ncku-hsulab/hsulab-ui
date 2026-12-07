@@ -375,3 +375,25 @@ drag-select a value on desktop and long-press it on iOS; a selection inside a ro
 - **`DataTable`** (`data-table`) replaces hand-built log tables: one grid for the header and
   rows on wide containers, list rows (`compact`) below 672 px, with table roles for screen
   readers.
+
+---
+
+# Delayed button spinners (0.1.6)
+
+DESIGN.md §6.1 (按鈕裡的轉圈也等 300 ms) and §8. Same `LOADING_DELAY_MS` / `LOADING_MIN_MS` as
+`PageState`.
+
+- **`Button`** takes `pending`. While it is set the button ignores presses at once (it stays
+  focusable and keeps its look; `aria-busy`, `aria-disabled`), and shows a spinner before its
+  label only after 300 ms. An `onClick` that returns a promise makes the button pending until
+  it settles, so a double press runs the action once even before the app re-renders. Replace
+  `disabled={busy}` + `{busy && <Loader2 …/>}` with `pending={busy}`: `disabled` still dims at
+  once, which is a flash for a fast action.
+- **`DelayedSpinner({ pending, fallback?, label?, className? })`** (`loading`) for a control that
+  is not a `Button`; `fallback` is the control's own icon until the spinner shows. Sized by its
+  container; pass `size-4` outside a `Button`.
+- Now delayed inside the package: `ConfirmDialog`, `EditSheet`, `SaveBar`, `NavButton`, `Row`,
+  `RowButton`, `ToggleRow` (`busy`), `DeletionReview`, `HoldButton`. Their `busy` blocks presses
+  at once; the dimmed state and the spinner wait 300 ms. `AutoLoadRow` drops 「載入中…」 for a
+  delayed spinner.
+- Delete an app's own copy of a delayed spinner (Portal: `features/auth/components/delayed-spinner.tsx`).

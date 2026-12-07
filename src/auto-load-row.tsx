@@ -1,14 +1,16 @@
-import { Loader2, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Button } from "./button.js";
 import { cn } from "./lib/utils.js";
+import { DelayedSpinner } from "./loading.js";
 
 /** Whether the next page of a list is loading, failed, or idle. */
 export type MoreStatus = "idle" | "loading" | "error";
 
 /**
  * The end of a paged list: loads the next page when it comes within `rootMargin` of the
- * viewport (or of a clipping scroll container), a quiet row while it loads, and an inline
+ * viewport (or of a clipping scroll container), a quiet row while it loads (a spinner only
+ * after LOADING_DELAY_MS, no text: DESIGN.md §6.1), and an inline
  * retry when it failed. Renders nothing once the list is complete.
  */
 export function AutoLoadRow({
@@ -67,13 +69,11 @@ export function AutoLoadRow({
   if (status === "loading")
     return (
       <div
-        className={cn(
-          "flex items-center justify-center gap-2 py-4 text-[13px] text-muted-foreground",
-          className,
-        )}
+        aria-busy="true"
+        className={cn("flex min-h-12 items-center justify-center text-muted-foreground", className)}
       >
-        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-        載入中…
+        <output className="sr-only">正在載入更多</output>
+        <DelayedSpinner pending className="size-4" />
       </div>
     );
   return <div ref={sentinel} aria-hidden className={cn("h-px", className)} />;

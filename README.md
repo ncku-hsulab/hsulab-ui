@@ -36,7 +36,7 @@ Import by path: `import { Row } from "@ncku-hsulab/ui/list"`.
    pass it as a BuildKit secret, never as a build arg or `ENV`:
    `RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN bun install`.
 
-2. Pin an exact version: `"@ncku-hsulab/ui": "0.1.5"`.
+2. Pin an exact version: `"@ncku-hsulab/ui": "0.1.6"`.
 3. CSS, after Tailwind and tw-animate-css: `@import "@ncku-hsulab/ui/styles.css";`. It carries
    an `@source` for its own `dist`, so Tailwind generates the classes the components use.
 4. Wrap the app in Motion's `LazyMotion` with `MotionFeatures` (`@ncku-hsulab/ui/lib/motion-features`)

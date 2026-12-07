@@ -1,5 +1,5 @@
 import { useMediaQuery } from "./hooks/use-media-query.js";
-import { ChevronLeft, Loader2, type LucideIcon } from "lucide-react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FlowFooter, useFlowDialog } from "./flow-dialog.js";
@@ -7,6 +7,7 @@ import { InfoTip } from "./info-tip.js";
 import { useNavBarState } from "./nav-bar-state.js";
 import { NavButton } from "./page-layout.js";
 import { Button } from "./button.js";
+import { useDelayedPending } from "./loading.js";
 import { Label } from "./label.js";
 import { Switch } from "./switch.js";
 import { cn } from "./lib/utils.js";
@@ -111,6 +112,10 @@ export function SaveBar({
   secondary?: { label: string; onClick: () => void };
 }) {
   const submitter = useRef<HTMLButtonElement>(null);
+  const slow = useDelayedPending(busy);
+  const goBack = () => {
+    if (!busy) secondary?.onClick();
+  };
   const { actions, notice } = useNavBarState();
   const flow = useFlowDialog();
   // Two actions (上一步 · 下一步) do not fit a phone's top bar beside its title: there they stay
@@ -140,8 +145,8 @@ export function SaveBar({
                 type="button"
                 variant="ghost"
                 className="h-11 rounded-full px-4"
-                disabled={busy}
-                onClick={secondary.onClick}
+                disabled={slow}
+                onClick={goBack}
               >
                 {secondary.label}
               </Button>
@@ -150,10 +155,10 @@ export function SaveBar({
               type="button"
               data-tour={tour}
               className="ml-auto h-11 min-w-32 rounded-full max-sm:flex-1"
-              disabled={busy || disabled}
+              pending={busy}
+              disabled={disabled}
               onClick={() => submitter.current?.form?.requestSubmit(submitter.current)}
             >
-              {busy && <Loader2 className="animate-spin" />}
               {label}
             </Button>
           </div>
@@ -178,7 +183,8 @@ export function SaveBar({
               type="button"
               variant="ghost"
               className="h-11 rounded-full"
-              onClick={secondary.onClick}
+              disabled={slow}
+              onClick={goBack}
             >
               {secondary.label}
             </Button>
@@ -188,9 +194,9 @@ export function SaveBar({
             type="submit"
             data-tour={tour}
             className="ml-auto h-11 min-w-32 rounded-full"
-            disabled={busy || disabled}
+            pending={busy}
+            disabled={disabled}
           >
-            {busy && <Loader2 className="animate-spin" />}
             {label}
           </Button>
         </div>
@@ -210,7 +216,7 @@ export function SaveBar({
       {createPortal(
         <>
           {secondary && (
-            <NavButton strong={false} disabled={busy} onClick={secondary.onClick}>
+            <NavButton strong={false} disabled={slow} onClick={goBack}>
               {secondary.label}
             </NavButton>
           )}

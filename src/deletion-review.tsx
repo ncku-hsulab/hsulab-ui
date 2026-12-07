@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { HoldButton } from "./hold-button.js";
@@ -13,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "./alert-dialog.js";
 import { cn } from "./lib/utils.js";
+import { useDelayedPending } from "./loading.js";
 
 type Phase = "idle" | "working" | "done";
 
@@ -61,6 +61,7 @@ export function DeletionReview({
   const [phase, setPhase] = useState<Phase>("idle");
   const [early, setEarly] = useState(false);
   const busy = phase !== "idle";
+  const slow = useDelayedPending(busy);
   // Closing starts the next opening from the review again.
   const close = () => {
     onOpenChange(false);
@@ -126,15 +127,13 @@ export function DeletionReview({
         <AlertDialogFooter>
           {step === "review" ? (
             <>
-              <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+              <AlertDialogCancel disabled={slow}>取消</AlertDialogCancel>
               <Button
                 type="button"
                 variant="destructive"
-                disabled={busy}
-                aria-busy={busy || undefined}
+                pending={busy}
                 onClick={() => (hold ? setStep("hold") : void commit())}
               >
-                {busy && <Loader2 className="animate-spin" aria-hidden />}
                 {hold ? `繼續${verb}` : confirmLabel}
               </Button>
             </>
@@ -144,8 +143,8 @@ export function DeletionReview({
                 type="button"
                 variant="ghost"
                 className="text-muted-foreground hover:text-foreground"
-                disabled={busy}
-                onClick={() => setStep("review")}
+                disabled={slow}
+                onClick={() => !busy && setStep("review")}
               >
                 返回
               </Button>

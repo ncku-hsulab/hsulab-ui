@@ -1,5 +1,6 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
+import { DelayedSpinner } from "./loading.js";
 import { holdDuration, holdStep, initialHold, type HoldEvent, type HoldState } from "./lib/hold.js";
 import { cn } from "./lib/utils.js";
 
@@ -83,11 +84,11 @@ export function HoldButton({
         inverted ? "text-destructive-foreground" : "text-destructive",
       )}
     >
-      {status === "working" ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden />
-      ) : status === "done" ? (
+      {status === "done" ? (
         <Check className="size-4" aria-hidden />
-      ) : null}
+      ) : (
+        <DelayedSpinner pending={status === "working"} className="size-4" />
+      )}
       {text}
     </span>
   );

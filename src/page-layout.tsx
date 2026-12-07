@@ -1,7 +1,6 @@
-import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ListSkeleton } from "./skeleton.js";
-import { PageState } from "./loading.js";
+import { DelayedSpinner, PageState, useDelayedPending } from "./loading.js";
 import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
 
@@ -124,19 +123,27 @@ export function NavButton({
   /** A `data-tour` anchor for the guided tour. */
   tour?: string;
 }) {
+  // Presses stop at once; the greyed text and the spinner wait for a slow action (§6.1).
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
   return (
     <button
       type={type}
       form={form}
-      onClick={onClick}
-      disabled={disabled || busy}
+      onClick={(event) => {
+        if (pending) return event.preventDefault();
+        onClick?.();
+      }}
+      disabled={disabled || slow}
+      aria-disabled={pending || undefined}
+      aria-busy={pending || undefined}
       data-tour={tour}
       className={cn(
         "-mr-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[17px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:text-muted-foreground/60",
         strong && "font-semibold",
       )}
     >
-      {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+      <DelayedSpinner pending={pending} className="size-4" />
       {children}
     </button>
   );

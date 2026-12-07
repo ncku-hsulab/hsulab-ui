@@ -1,7 +1,7 @@
-import { Loader2 } from "lucide-react";
 import { useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { InfoTip } from "./info-tip.js";
 import { Button } from "./button.js";
+import { useDelayedPending } from "./loading.js";
 import {
   Sheet,
   SheetContent,
@@ -65,6 +65,7 @@ export function EditSheet({
   tour?: string;
 }) {
   const side = useSheetSide();
+  const slow = useDelayedPending(busy);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!busy && !disabled) onSubmit?.();
@@ -111,8 +112,10 @@ export function EditSheet({
                     type="button"
                     variant="ghost"
                     className="h-11 rounded-full"
-                    disabled={busy}
-                    onClick={() => onOpenChange(false)}
+                    disabled={slow}
+                    onClick={() => {
+                      if (!busy) onOpenChange(false);
+                    }}
                   >
                     取消
                   </Button>
@@ -120,9 +123,9 @@ export function EditSheet({
                     <Button
                       type="submit"
                       className="h-11 min-w-28 rounded-full"
-                      disabled={busy || disabled}
+                      pending={busy}
+                      disabled={disabled}
                     >
-                      {busy && <Loader2 className="animate-spin" />}
                       {submitLabel}
                     </Button>
                   )}

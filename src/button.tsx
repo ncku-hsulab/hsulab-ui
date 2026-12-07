@@ -1,7 +1,9 @@
 import * as React from "react";
+import { useEffect, useRef, useState } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./lib/utils.js";
 import { Slot } from "radix-ui";
+import { DelayedSpinner } from "./loading.js";
 
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-inset active:opacity-75 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -35,27 +37,86 @@ const buttonVariants = cva(
   },
 );
 
+type ButtonProps = Omit<React.ComponentProps<"button">, "onClick"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /**
+     * An action is running. The button stops taking presses at once (it stays focusable and
+     * looks the same), and shows a spinner only if the action is still running after
+     * LOADING_DELAY_MS (DESIGN.md §6.1, §8), so a fast action never flashes one.
+     */
+    pending?: boolean;
+    /**
+     * Return a promise to make the button pending until it settles: a second press while it
+     * runs does nothing, even before the app re-renders.
+     */
+    onClick?: (event: React.MouseEvent<HTMLButtonElement>) => unknown;
+  };
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
+  pending = false,
+  onClick,
+  children,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
+}: ButtonProps) {
+  const running = useRef(false);
+  const [waiting, setWaiting] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const busy = pending || waiting;
   const Comp = asChild ? Slot.Root : "button";
+
+  function click(event: React.MouseEvent<HTMLButtonElement>) {
+    // Pending: no second action. A submit button's click is what submits its form.
+    if (busy || running.current) {
+      event.preventDefault();
+      return;
+    }
+    const result = onClick?.(event);
+    if (!isPromise(result)) return;
+    running.current = true;
+    setWaiting(true);
+    void result.finally(() => {
+      running.current = false;
+      if (mounted.current) setWaiting(false);
+    });
+  }
 
   return (
     <Comp
+      {...props}
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      data-pending={busy || undefined}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || props["aria-disabled"] || undefined}
       className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+      onClick={click}
+    >
+      {asChild ? (
+        children
+      ) : (
+        <>
+          <DelayedSpinner pending={busy} />
+          {children}
+        </>
+      )}
+    </Comp>
   );
+}
+
+function isPromise(value: unknown): value is Promise<unknown> {
+  return typeof (value as Promise<unknown> | undefined)?.then === "function";
 }
 
 export { Button, buttonVariants };
