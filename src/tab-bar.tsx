@@ -69,19 +69,35 @@ export function TabBar({
           const Icon = tab.icon;
           return (
             <li key={tab.id} className="min-w-0 flex-1">
-              <AppLink
-                href={tab.href}
-                onNavigate={() => onNavigate(tab.href)}
-                aria-current={tab.id === current ? "page" : undefined}
-                data-tour={anchor?.(tab.id)}
-                className={tabClass}
-              >
-                <span className="relative">
-                  <Icon className="size-5" aria-hidden />
-                  <TabDot on={(badges[tab.id] ?? 0) > 0} />
-                </span>
-                <span className="max-w-full truncate px-1">{tab.label}</span>
-              </AppLink>
+              {tab.external ? (
+                <a
+                  href={tab.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-tour={anchor?.(tab.id)}
+                  className={tabClass}
+                >
+                  <span className="relative">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="max-w-full truncate px-1">{tab.label}</span>
+                  <span className="sr-only">（在新分頁開啟）</span>
+                </a>
+              ) : (
+                <AppLink
+                  href={tab.href}
+                  onNavigate={() => onNavigate(tab.href)}
+                  aria-current={tab.id === current ? "page" : undefined}
+                  data-tour={anchor?.(tab.id)}
+                  className={tabClass}
+                >
+                  <span className="relative">
+                    <Icon className="size-5" aria-hidden />
+                    <TabDot on={(badges[tab.id] ?? 0) > 0} />
+                  </span>
+                  <span className="max-w-full truncate px-1">{tab.label}</span>
+                </AppLink>
+              )}
             </li>
           );
         })}
@@ -302,6 +318,7 @@ export function MoreSheet({
                         icon={item.icon}
                         label={item.title ?? item.label}
                         href={item.href}
+                        external={item.external}
                         onNavigate={() => {
                           onOpenChange(false);
                           onNavigate(item.href);

@@ -15,6 +15,11 @@ export type TabItem = {
   /** The page's full name, for the rows under 更多 (「帳號安全」); `label` when unset. */
   title?: string;
   icon: LucideIcon;
+  /**
+   * Another site (說明文件): a real `target="_blank"` link the browser opens itself, so an
+   * installed app (PWA) never replaces its own screen, even on long press or before scripts run.
+   */
+  external?: boolean;
 };
 
 /**
