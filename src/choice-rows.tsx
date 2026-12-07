@@ -2,6 +2,7 @@ import { Check, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Section, insetControl, useInGroup } from "./list.js";
 import { cn } from "./lib/utils.js";
+import { useRowFade } from "./lib/group-context.js";
 
 const rowClass =
   "flex w-full cursor-pointer items-center gap-3 pr-4 pl-4 text-left transition-colors hover:bg-muted/50 focus-inset-row-within has-focus-visible:bg-muted/70";
@@ -83,8 +84,9 @@ export function ChoiceRows<T extends string>({
   /** The group's accessible name, when the rows are not inside an Section. */
   label?: string;
 }) {
+  const fade = useRowFade();
   const rows = options.map((option) => (
-    <li key={option.value}>
+    <li key={option.value} className={fade}>
       <label className={cn(rowClass, option.disabled && disabledClass)}>
         <input
           type="radio"
@@ -126,10 +128,11 @@ export function CheckRows({
   /** The group's accessible name, when the rows are not inside an Section. */
   label?: string;
 }) {
+  const fade = useRowFade();
   const rows = options.map((option) => {
     const on = value.includes(option.key);
     return (
-      <li key={option.key}>
+      <li key={option.key} className={fade}>
         <label className={cn(rowClass, option.disabled && disabledClass)}>
           <input
             type="checkbox"
