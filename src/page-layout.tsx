@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { ListSkeleton } from "./skeleton.js";
 import { DelayedSpinner, PageState, useDelayedPending } from "./loading.js";
 import { cn } from "./lib/utils.js";
@@ -110,6 +111,8 @@ export function NavButton({
   disabled,
   strong = true,
   tour,
+  icon: Icon,
+  collapse = false,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -122,6 +125,13 @@ export function NavButton({
   strong?: boolean;
   /** A `data-tour` anchor for the guided tour. */
   tour?: string;
+  /** A leading lucide icon, one size with the nav icons (22px ink). */
+  icon?: LucideIcon;
+  /**
+   * With `icon`: under 640px the words are hidden and the icon alone shows. The words stay the
+   * accessible name, so the button still reads as 「終端機」 to a screen reader.
+   */
+  collapse?: boolean;
 }) {
   // Presses stop at once; the greyed text and the spinner wait for a slow action (§6.1).
   const pending = Boolean(busy);
@@ -144,7 +154,8 @@ export function NavButton({
       )}
     >
       <DelayedSpinner pending={pending} className="size-4" />
-      {children}
+      {Icon && !pending && <Icon className="size-[18px] shrink-0" strokeWidth={2} aria-hidden />}
+      <span className={cn(collapse && Icon && "max-sm:sr-only")}>{children}</span>
     </button>
   );
 }
