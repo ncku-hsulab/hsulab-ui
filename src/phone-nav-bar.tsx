@@ -11,6 +11,76 @@ import { cn } from "./lib/utils.js";
 /** What the back link says when the parent's name does not fit (iOS: “Back”). */
 export const BACK_FALLBACK = "返回";
 
+/** The back link's chrome around its label: chevron, gap and padding. Alone, just the chevron. */
+const BACK_CHROME = 38;
+const BACK_CHEVRON = 36;
+
+export type TitlePlacement = {
+  /** Which leading candidate is shown; `leading.length - 1` is the last one (‹ alone). */
+  chosen: number;
+  /** The title's left edge when it is not centred; null when centred on the bar. */
+  left: number | null;
+  maxWidth: number;
+};
+
+/**
+ * Where the title and the back link go in the top bar (DESIGN.md §7, iOS). `leading` is the
+ * leading item's width per candidate, widest first: the full name, a short one, 返回, then ‹ alone.
+ *
+ * The title is centred whenever some candidate leaves it room on both sides (the sides are equal,
+ * so the back link must shrink before the title loses its centre). Otherwise it starts after the
+ * first candidate that leaves it `minTitle` px, and truncates; the title is never squeezed to a
+ * fragment while a long back label keeps its full width.
+ */
+export function placeTitle({
+  inner,
+  padLeft,
+  leading,
+  trailing,
+  title,
+  minTitle = 96,
+}: {
+  inner: number;
+  padLeft: number;
+  leading: number[];
+  trailing: number;
+  title: number;
+  minTitle?: number;
+}): TitlePlacement {
+  const last = leading.length - 1;
+  if (title <= 0) {
+    // No title to place: the widest back link that clears the trailing buttons.
+    const chosen = leading.findIndex((width) => width + 16 + trailing <= inner);
+    const index = chosen === -1 ? last : chosen;
+    return {
+      chosen: index,
+      left: null,
+      maxWidth: Math.max(0, inner - leading[index]! - trailing - 16),
+    };
+  }
+  for (let i = 0; i <= last; i++) {
+    const side = Math.max(leading[i]!, trailing) + 8;
+    if (title <= inner - 2 * side)
+      return { chosen: i, left: null, maxWidth: Math.max(0, inner - 2 * side) };
+  }
+  const want = Math.min(title, minTitle);
+  for (let i = 0; i <= last; i++) {
+    const width = leading[i]!;
+    if (width + 8 + want + trailing + 8 <= inner)
+      return {
+        chosen: i,
+        left: padLeft + width + 8,
+        maxWidth: Math.max(0, inner - width - trailing - 16),
+      };
+  }
+  const width = leading[last]!;
+  return {
+    chosen: last,
+    left: padLeft + width + 8,
+    maxWidth: Math.max(0, inner - width - trailing - 16),
+  };
+}
+
 /**
  * The phone and tablet nav bar's three parts (docs/UI-PATTERNS.md §2), iOS style:
  *
@@ -59,12 +129,11 @@ export function PhoneNavBar({
 } & Omit<React.ComponentProps<"header">, "title" | "children">) {
   const bar = useRef<HTMLElement>(null);
   const navigation = useNavigationMotion();
-  const titleText = useRef<HTMLSpanElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
   const label = back?.label ?? "";
-  const candidates = [label, ...(shortLabel ? [shortLabel] : [])];
-  const [chosen, setChosen] = useState(0);
+  // The back link's label, from the full name down to 返回; past the last one, ‹ alone.
+  const candidates = [label, ...(shortLabel ? [shortLabel] : []), BACK_FALLBACK];
   // A pinned page's actions (新增, 儲存) join the trailing buttons.
   const actionSlot = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -73,12 +142,9 @@ export function PhoneNavBar({
   }, []);
   const start = useRef<HTMLDivElement>(null);
   const titleMeasure = useRef<HTMLSpanElement>(null);
-  // Centred on the bar when it fits between the two sides (iOS); otherwise it starts right
-  // after the leading item and truncates before the trailing buttons.
-  const [place, setPlace] = useState<{ left: number | null; maxWidth: number }>({
-    left: null,
-    maxWidth: 151,
-  });
+  // The title is centred on the bar when it fits between the two sides (iOS); otherwise it starts
+  // after the leading item and truncates, and the back link gives way first (`placeTitle`).
+  const [layout, setLayout] = useState<TitlePlacement>({ chosen: 0, left: null, maxWidth: 0 });
   const showTitle = (collapsed || pinned) && Boolean(title);
   const hasBack = Boolean(back);
   const hasInfo = Boolean(info);
@@ -86,64 +152,46 @@ export function PhoneNavBar({
   useLayoutEffect(() => {
     const node = bar.current;
     if (!node) return;
-    const fit = () => {
+    const measureBar = () => {
       const style = getComputedStyle(node);
       const padLeft = parseFloat(style.paddingLeft);
       const inner = node.clientWidth - padLeft - parseFloat(style.paddingRight);
-      // A back link and a pinned title's brand mark stay; a scrolled-in title covers the brand.
-      const leading =
-        hasBack || pinned ? (start.current?.firstElementChild as HTMLElement | null) : null;
-      const startWidth = leading?.offsetWidth ?? 0;
-      const endWidth = end.current?.offsetWidth ?? 0;
+      const trailing = end.current?.offsetWidth ?? 0;
+      // The title is measured at its natural width, never as truncated, so the back link's
+      // choice does not depend on how much the title was squeezed last time.
       const natural = (titleMeasure.current?.offsetWidth ?? 0) + (hasInfo ? 22 : 0);
-      const side = Math.max(startWidth, endWidth) + 8;
-      const next =
-        natural <= inner - 2 * side
-          ? { left: null, maxWidth: inner - 2 * side }
-          : {
-              left: padLeft + startWidth + 8,
-              maxWidth: Math.max(0, inner - startWidth - endWidth - 16),
-            };
+      let leading: number[];
+      if (hasBack) {
+        const texts = [...(measure.current?.children ?? [])].map(
+          (child) => (child as HTMLElement).offsetWidth,
+        );
+        leading = [...texts.map((width) => width + BACK_CHROME), BACK_CHEVRON];
+      } else {
+        // A pinned title keeps the brand's mark beside it; a scrolled-in title covers the brand.
+        const brand = pinned ? (start.current?.firstElementChild as HTMLElement | null) : null;
+        leading = [brand?.offsetWidth ?? 0];
+      }
+      const next = placeTitle({ inner, padLeft, leading, trailing, title: natural });
       // The same place keeps the same state: a re-render must not measure itself into a loop.
-      setPlace((current) =>
-        current.left === next.left && current.maxWidth === next.maxWidth ? current : next,
+      setLayout((current) =>
+        current.chosen === next.chosen &&
+        current.left === next.left &&
+        current.maxWidth === next.maxWidth
+          ? current
+          : next,
       );
     };
-    fit();
+    measureBar();
     if (typeof ResizeObserver !== "function") return;
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(measureBar);
     observer.observe(node);
     if (end.current) observer.observe(end.current);
     if (start.current) observer.observe(start.current);
+    if (titleMeasure.current) observer.observe(titleMeasure.current);
+    if (measure.current) observer.observe(measure.current);
     return () => observer.disconnect();
     // Values, not objects: a parent passes a new `back` or `info` element on every render.
-  }, [hasBack, pinned, title, hasInfo, chosen]);
-
-  useLayoutEffect(() => {
-    const node = bar.current;
-    if (!node || !hasBack) return;
-    const check = () => {
-      const style = getComputedStyle(node);
-      const inner =
-        node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const titleWidth = titleText.current?.offsetWidth ?? 0;
-      const endWidth = end.current?.offsetWidth ?? 0;
-      // Beside a centred title: half the bar less half the title; without one, up to the
-      // trailing buttons. The chevron and a little air take 2rem.
-      const room = titleWidth > 0 ? inner / 2 - titleWidth / 2 - 8 : inner - endWidth - 8;
-      const widths = [...(measure.current?.children ?? [])].map(
-        (child) => (child as HTMLElement).offsetWidth,
-      );
-      const index = widths.findIndex((width) => width + 32 <= room);
-      setChosen(index === -1 ? widths.length : index);
-    };
-    check();
-    if (typeof ResizeObserver !== "function") return;
-    const observer = new ResizeObserver(check);
-    observer.observe(node);
-    if (titleText.current) observer.observe(titleText.current);
-    return () => observer.disconnect();
-  }, [hasBack, label, shortLabel, title]);
+  }, [hasBack, pinned, title, hasInfo, label, shortLabel]);
 
   return (
     <header ref={bar} {...props} className={cn("relative", className)}>
@@ -162,7 +210,7 @@ export function PhoneNavBar({
             )}
           >
             <ChevronLeft className="size-6 shrink-0" strokeWidth={2.25} aria-hidden />
-            <span>{candidates[chosen] ?? BACK_FALLBACK}</span>
+            {layout.chosen < candidates.length && <span>{candidates[layout.chosen]}</span>}
           </AppLink>
         ) : (
           <div
@@ -184,8 +232,8 @@ export function PhoneNavBar({
             aria-hidden
             className="invisible absolute top-0 left-0 flex text-[17px] whitespace-nowrap"
           >
-            {candidates.map((text) => (
-              <span key={text}>{text}</span>
+            {candidates.map((text, index) => (
+              <span key={index}>{text}</span>
             ))}
           </span>
         )}
@@ -201,9 +249,9 @@ export function PhoneNavBar({
       </span>
       <span
         style={
-          place.left === null
-            ? { maxWidth: place.maxWidth }
-            : { left: place.left, translate: "none", maxWidth: place.maxWidth }
+          layout.left === null
+            ? { maxWidth: layout.maxWidth }
+            : { left: layout.left, translate: "none", maxWidth: layout.maxWidth }
         }
         className={cn(
           "pointer-events-none absolute top-[env(safe-area-inset-top)] bottom-0 left-1/2 flex -translate-x-1/2 items-center transition-opacity duration-200 motion-reduce:transition-none",
@@ -212,7 +260,7 @@ export function PhoneNavBar({
         )}
       >
         {/* Baselines, not boxes, line up: the ⓘ's span centres it on the title's text. */}
-        <span ref={titleText} className={cn("flex min-w-0 items-baseline", type.barTitle)}>
+        <span className={cn("flex min-w-0 items-baseline", type.barTitle)}>
           <span aria-hidden className="truncate">
             {title}
           </span>
