@@ -35,7 +35,8 @@
     "lint": "oxlint --react-plugin --jsx-a11y-plugin src test",
     "format": "oxfmt src test scripts package.json tsconfig.json tsconfig.build.json README.md",
     "format:check": "oxfmt --check src test scripts package.json tsconfig.json tsconfig.build.json README.md",
-    "sync": "bun run build && bun scripts/sync.ts"
+    "sync": "bun run build && bun scripts/sync.ts",
+    "ci": "bun install --frozen-lockfile && bun run check && bun run build"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "20.0.10",
