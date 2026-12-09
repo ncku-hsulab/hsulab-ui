@@ -2,6 +2,7 @@ import { scrollContentTo } from "../lib/scroll-root.js";
 import {
   classifyTraverse,
   installNavigation,
+  backPending,
   markAppBack,
   reportNavigation,
   takeAppBack,
@@ -111,6 +112,8 @@ export function installRouterNavigation(router: HistoryRouter) {
     replace: (url, state) =>
       void router.navigate({ href: url, state: state as never, replace: true }),
     back: () => {
+      // A double click on ‹ goes back once (see browserBack).
+      if (backPending()) return;
       markAppBack();
       router.history.back();
     },

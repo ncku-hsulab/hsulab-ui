@@ -9,6 +9,10 @@ import { ViewTransition } from "../view-transition.js";
  * another item at the same level rises; history decides whether it animates at all
  * (stage-motion.ts). Levels nest: an item can be a `NavLevel` or a `SectionLayout` itself.
  *
+ * A page below a section's tab is not a `NavLevel` over the section: pass it to the section's
+ * `SectionLayout` as `below`, so tablets and desktops keep the section's header and tabs and push
+ * the page inside the pane (DESIGN.md §7). `NavLevel` is for a list page and its items.
+ *
  * `depth` is the item's depth below the list when an item has its own deeper pages in this same
  * level (a token's 新增 below the token): 1 by default.
  */

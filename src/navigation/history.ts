@@ -207,6 +207,9 @@ function browserReplace(url: string, extra?: object) {
 }
 
 function browserBack() {
+  // A second press before the first back has landed (a double click on ‹) goes back once:
+  // history.back() is asynchronous, so the same ‹ is still under the pointer.
+  if (backPending()) return;
   markAppBack();
   window.history.back();
 }
@@ -218,6 +221,9 @@ function browserBack() {
 export function markAppBack() {
   appBackUntil = Date.now() + APP_BACK_WINDOW_MS;
 }
+
+/** The app's own back has been asked for and its traverse has not arrived yet. */
+export const backPending = () => Date.now() < appBackUntil;
 
 /** Whether a traverse that arrives now was started by the app's own back (and clears it). */
 export function takeAppBack(): boolean {

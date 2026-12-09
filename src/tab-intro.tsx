@@ -5,6 +5,7 @@ import { cn } from "./lib/utils.js";
 import { InfoTip } from "./info-tip.js";
 import { setSubPageInfo, useNavBarState } from "./nav-bar-state.js";
 import { type } from "./tokens.js";
+import { useDetailPane } from "./navigation/detail-pane.js";
 
 /**
  * The sub-page a `SectionLayout` shows, and whether its title is visible: on phones the
@@ -41,18 +42,28 @@ export function TabIntro({
   className?: string;
 }) {
   const page = useContext(SubPage);
+  const pane = useDetailPane();
   const bar = useNavBarState();
   const barShell = useMediaQuery("(max-width: 1023.98px)");
   const inBar = barShell && bar.owned && bar.navActions?.isConnected ? bar.navActions : null;
   const name = title ?? page?.title ?? "這一頁";
   const ownHeading = Boolean(page?.wide) || !bar.owned || Boolean(bar.headerInfo);
+  // Inside a section's pane (a page below a tab), the pane's heading already names the page:
+  // the ⓘ and the actions join it.
+  const setPaneInfo = pane?.setInfo;
   useLayoutEffect(() => {
-    if (ownHeading || !info) return;
+    if (!setPaneInfo || !info) return;
+    setPaneInfo({ label: name, content: info });
+    return () => setPaneInfo(undefined);
+  }, [setPaneInfo, info, name]);
+  useLayoutEffect(() => {
+    if (pane || ownHeading || !info) return;
     setSubPageInfo({ label: name, content: info });
     return () => setSubPageInfo(undefined);
-  }, [ownHeading, info, name]);
+  }, [pane, ownHeading, info, name]);
   // A given title is also the sub-page's heading for screen readers (a machine's tabs).
   const srHeading = title ? <h2 className="sr-only">{name}</h2> : null;
+  if (pane) return actions && pane.actions ? createPortal(actions, pane.actions) : null;
   if (!info && !actions) return srHeading;
   if (ownHeading && (page?.wide || info))
     return (

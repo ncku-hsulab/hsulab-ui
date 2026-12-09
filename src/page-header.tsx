@@ -13,7 +13,7 @@ import { useMediaQuery } from "./hooks/use-media-query.js";
 import { useDelayedPending } from "./loading.js";
 import { cn } from "./lib/utils.js";
 import { Bleed } from "./bleed.js";
-import { Breadcrumbs, type Crumb } from "./breadcrumbs.js";
+import { BackLink, Breadcrumbs, type Crumb } from "./breadcrumbs.js";
 import { InfoTip } from "./info-tip.js";
 import {
   claimNavBar,
@@ -24,6 +24,7 @@ import {
   useNavBarState,
 } from "./nav-bar-state.js";
 import { parentOf } from "./navigation/parent.js";
+import { CompactOverride, useDetailPane } from "./navigation/detail-pane.js";
 import { sectionSurface } from "./list.js";
 import { headerGap, type } from "./tokens.js";
 
@@ -60,6 +61,13 @@ const BAR_QUERY = "(max-width: 1023.98px)";
  * - `layout="pane"`: desktop split views (`SplitPanes`): no large title or breadcrumbs above
  *   the panes; a small title with its ⓘ (and `subtitle` after it, muted) in the first pane's
  *   bar, actions at the bar's end. Phones keep the usual header.
+ *
+ * **Back** (DESIGN.md §7): every page below another has `‹ parent` at every width, from one rule
+ * (`parentOf` its breadcrumbs, or its section's): in the shell's nav bar below 1024 px; from
+ * 1024 px at the start of the breadcrumbs' line, and at the start of the compact bar once the
+ * title has scrolled away. A product's own page (我的工作區 › 帳號安全) has none. A page below a
+ * section's tab shown inside the section's pane (`SectionLayout` `below`) draws the pane's
+ * heading instead: `‹ parent` over a small title, at every width from 768 px.
  *
  * Render it as a direct child of the page, so the compact bar can stick over the whole page.
  */
@@ -99,6 +107,8 @@ export function PageHeader({
   // A product's own page (我的工作區 › 帳號安全) has no back link; deeper pages do.
   const section = useContext(SectionCrumbs);
   const back = parentOf(section ?? breadcrumbs);
+  const pane = useDetailPane();
+  const override = useContext(CompactOverride);
   const heading = useRef<HTMLHeadingElement>(null);
   const actionSlot = useRef<HTMLDivElement>(null);
   const noticeSlot = useRef<HTMLDivElement>(null);
@@ -117,7 +127,25 @@ export function PageHeader({
   const [collapsed, setCollapsed] = useState(false);
   const token = useRef(0);
   // The shell's bar follows this page: its back link, and its title once pinned or scrolled.
+  // Inside a section's pane the section header keeps the bar; this header only names the pane.
+  const paneParent = pane ? parentOf(breadcrumbs) : undefined;
+  const paneBack =
+    paneParent && pane?.section && paneParent.href === pane.section.href
+      ? { ...paneParent, label: pane.section.tab }
+      : paneParent;
+  const paneBackKey = paneBack ? `${paneBack.href}\n${paneBack.label}` : "";
+  const paneBackRef = useRef(paneBack);
   useLayoutEffect(() => {
+    paneBackRef.current = paneBack;
+  });
+  useLayoutEffect(() => {
+    if (!pane) return;
+    pane.setHeading({ back: paneBackRef.current, title: plain });
+    return () => pane.setHeading(null);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [pane?.setHeading, paneBackKey, plain]);
+  useLayoutEffect(() => {
+    if (pane) return;
     const own = claimNavBar(backRef.current, plain, {
       actions: actionSlot.current,
       notice: noticeSlot.current,
@@ -150,7 +178,7 @@ export function PageHeader({
       observer?.disconnect();
       releaseNavBar(own);
     };
-  }, [backKey, plain, pinned]);
+  }, [backKey, plain, pinned, pane]);
   // The slots move when the actions join the top bar (it mounts with the shell).
   useLayoutEffect(() => {
     if (token.current)
@@ -182,6 +210,23 @@ export function PageHeader({
   const hasSummary = Boolean(status || subtitle || copyId);
   const titleFont = size === "medium" ? type.title : type.largeTitle;
 
+  if (pane && layout !== "pane")
+    return (
+      <PaneHeading
+        back={paneBack}
+        title={title}
+        info={info ? { label: plain ?? "這一頁", content: info } : pane.info}
+        status={status}
+        subtitle={subtitle}
+        copyId={copyId}
+        spinner={spinner}
+        actions={actions}
+        setActions={pane.setActions}
+        noticeSlot={noticeSlot}
+        className={className}
+      />
+    );
+
   if (layout === "pane")
     return (
       <header className={cn("flex min-w-0 flex-1 items-center gap-2", className)}>
@@ -211,7 +256,8 @@ export function PageHeader({
   return (
     <>
       <CompactBar
-        title={plain}
+        title={override ? override.title : plain}
+        back={override ? override.back : back}
         collapsed={collapsed && !barShell}
         refreshing={refreshing}
         actions={barShell ? null : actions}
@@ -222,11 +268,18 @@ export function PageHeader({
         className={cn(pinned ? "-mt-2 empty:hidden" : headerGap, className)}
         data-phone-title={phoneTitle}
       >
-        {breadcrumbs && (
+        {breadcrumbs ? (
           <Breadcrumbs
             items={breadcrumbs}
-            className={phoneTitle === "bar" ? "hidden lg:block" : "hidden sm:block"}
+            back={back}
+            className={phoneTitle === "bar" ? "hidden lg:flex" : "hidden sm:flex"}
           />
+        ) : (
+          back && (
+            <div className="mb-2 hidden lg:flex">
+              <BackLink crumb={back} />
+            </div>
+          )
         )}
         {/* The title's first line: the title, its ⓘ, a status, and the actions. */}
         {/* The row spans the content, so the actions end where the page's content ends; only
@@ -333,11 +386,13 @@ function SummaryCard({
  */
 function CompactBar({
   title,
+  back,
   collapsed,
   refreshing,
   actions,
 }: {
   title?: string;
+  back?: Crumb;
   collapsed: boolean;
   refreshing?: boolean;
   actions?: ReactNode;
@@ -349,11 +404,17 @@ function CompactBar({
         className={cn(
           // The bar's contents stay on the column; its backdrop and hairline span the whole
           // content area (Bleed).
-          "absolute inset-x-0 top-0 isolate flex h-12 items-center justify-center px-24 transition-opacity duration-200 motion-reduce:transition-none",
+          "absolute inset-x-0 top-0 isolate flex h-12 items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
+          back ? "px-40" : "px-24",
           collapsed ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
         <Bleed className="border-b border-border" />
+        {back && (
+          <div className="absolute inset-y-0 left-0 flex max-w-36 items-center">
+            <BackLink crumb={back} />
+          </div>
+        )}
         <span className={cn("relative min-w-0", type.barTitle, "text-[15px]")}>
           <span className="block truncate">{title}</span>
           {/* After the title, outside its box: the centred title never moves. */}
@@ -414,5 +475,66 @@ function CopyId({ value, label = "ID" }: { value: string; label?: string }) {
         <Copy className="size-3.5 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden />
       )}
     </button>
+  );
+}
+
+/**
+ * The heading of a page shown inside a section's pane (`SectionLayout` `below`): `‹ parent`,
+ * then the page's title as a small heading with its ⓘ, status and actions (the same line as a
+ * tab's `TabIntro`), then its subtitle. The section's header above keeps the large title.
+ */
+function PaneHeading({
+  back,
+  title,
+  info,
+  status,
+  subtitle,
+  copyId,
+  spinner,
+  actions,
+  setActions,
+  noticeSlot,
+  className,
+}: {
+  back?: Crumb;
+  title: ReactNode;
+  info?: { label: string; content: ReactNode };
+  status?: ReactNode;
+  subtitle?: ReactNode;
+  copyId?: { value: string; label?: string };
+  spinner: ReactNode;
+  actions?: ReactNode;
+  setActions: (element: HTMLElement | null) => void;
+  noticeSlot: React.RefObject<HTMLDivElement | null>;
+  className?: string;
+}) {
+  return (
+    <header className={cn("mb-3", className)} data-pane-heading="">
+      {back && (
+        <div className="mb-1 flex">
+          <BackLink crumb={back} />
+        </div>
+      )}
+      <div className="flex min-h-10 items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className={cn("min-w-0 font-semibold tracking-tight break-words", type.barTitle)}>
+            {title}
+            {info && <InfoTip label={info.label}>{info.content}</InfoTip>}
+          </h2>
+          {status && <span className="flex items-center text-base font-normal">{status}</span>}
+          {spinner}
+        </div>
+        <div ref={setActions} className="flex shrink-0 items-center gap-2 empty:hidden">
+          {actions}
+        </div>
+      </div>
+      {(subtitle || copyId) && (
+        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+          {subtitle && <p className={cn(type.secondary, "min-w-0")}>{subtitle}</p>}
+          {copyId && <CopyId {...copyId} />}
+        </div>
+      )}
+      <div ref={noticeSlot} className="mt-3 empty:hidden" />
+    </header>
   );
 }

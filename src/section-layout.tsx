@@ -1,7 +1,15 @@
 import type { LucideIcon } from "lucide-react";
 import { Bleed } from "./bleed.js";
 import { m, useReducedMotion } from "motion/react";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useMediaQuery } from "./hooks/use-media-query.js";
 import { AppLink } from "./navigation/link.js";
 import { appBack, currentEntryState, pushUrl } from "./navigation/history.js";
@@ -12,6 +20,13 @@ import { Section, Row, type RowTone } from "./list.js";
 import { PageHeader, SectionCrumbs } from "./page-layout.js";
 import { SubPage } from "./tab-intro.js";
 import { ViewTransition } from "./view-transition.js";
+import {
+  CompactOverride,
+  DetailPaneContext,
+  type DetailPane,
+  type PaneHeading,
+} from "./navigation/detail-pane.js";
+import type { NavInfo } from "./nav-bar-state.js";
 
 export type SectionPage<T extends string> = {
   value: T;
@@ -30,6 +45,21 @@ export type SectionPage<T extends string> = {
   /** A `data-tour` anchor, on the tab and the row. */
   tour?: string;
 };
+
+/**
+ * A page below the open tab (a machine's SSH 與終端機 › 可登入的人, an app's 存取 › 訪客名單):
+ * `key` names it (its URL), `depth` is how far below the tab it sits (1 when opened from the tab).
+ */
+export type SectionBelow = { key: string; depth?: number };
+
+/**
+ * The `below` page at `pathname` for a tab at `tabHref` (/security/passkeys/<id>/rename under
+ * /security/passkeys): the path names it, and its depth is how many segments it adds.
+ */
+export function belowPath(pathname: string, tabHref: string): SectionBelow {
+  const rest = pathname.startsWith(`${tabHref}/`) ? pathname.slice(tabHref.length) : pathname;
+  return { key: pathname, depth: Math.max(1, rest.split("/").filter(Boolean).length) };
+}
 
 /** The phone layout is a drill-in list below this width; tabs or a split view above it. */
 export const DRILL_IN_QUERY = SPLIT_QUERY;
@@ -59,6 +89,15 @@ export const SPLIT_VIEW_PAGES = 6;
  *
  * Render the section's pages as `children`; only they change between sub-pages, while the
  * header and the tabs stay mounted.
+ *
+ * **A page below a tab** (`below`; `value` stays the tab it was opened from): `children` is that
+ * page, with its own `PageHeader` whose breadcrumbs end at it (the tab, any pages between, the
+ * page). One rule at every width (DESIGN.md §7):
+ * - phones: it is its own screen, sliding in over the tab, `‹ tab` in the nav bar;
+ * - from `SPLIT_QUERY` up: it replaces only the content pane, like iPadOS Settings pushing a page
+ *   in its detail column. The header and the tabs (or the split view's list) stay, the tab stays
+ *   selected, and the page's header becomes the pane's heading: `‹ tab` over a small title.
+ *   Back pops to the tab where it was scrolled; browser back works the same.
  */
 export function SectionLayout<T extends string>({
   label,
@@ -73,6 +112,7 @@ export function SectionLayout<T extends string>({
   onSelect,
   onPrefetch,
   phoneRows,
+  below,
   children,
 }: {
   /** Accessible name of the sub-page nav (「帳號安全頁面」). */
@@ -98,11 +138,18 @@ export function SectionLayout<T extends string>({
    * section of its own in the sidebar).
    */
   phoneRows?: ReactNode;
+  /** `children` is a page below the tab `value` (see above). */
+  below?: SectionBelow | null;
   children: ReactNode;
 }) {
   const wide = useMediaQuery(DRILL_IN_QUERY);
+  const belowDepth = below ? Math.max(1, below.depth ?? 1) : 0;
   const current = pages.find((page) => page.value === value);
   const rootPage = pages.find((page) => page.value === root);
+  const sectionHref = crumbs.at(-1)?.href;
+  const pane = useDetailPaneState(
+    sectionHref && current ? { href: sectionHref, tab: current.label } : undefined,
+  );
   // What the sub-page's ⓘ follows (TabIntro): its large title on phones, a small heading else.
   const currentLabel = current?.label;
   const subPage = useMemo(
@@ -129,6 +176,13 @@ export function SectionLayout<T extends string>({
 
   if (!wide) {
     const atRoot = value === root || !current;
+    // A page below a tab: its own screen, as deep below the section's list as it sits.
+    if (below)
+      return (
+        <ViewTransition viewKey={`below/${below.key}`} depth={(atRoot ? 0 : 1) + belowDepth}>
+          {children}
+        </ViewTransition>
+      );
     const list = pages.filter((page) => page.value !== root);
     const pageRows = [
       ...list.map((page) => (
@@ -198,13 +252,59 @@ export function SectionLayout<T extends string>({
   }
   return (
     <WideSection label={label} pages={pages} value={value} select={select} onPrefetch={onPrefetch}>
-      <SectionCrumbs.Provider value={crumbs}>{header}</SectionCrumbs.Provider>
-      {/* Every sub-page of the list or tabs is a sibling: each one rises the same way. */}
-      <ViewTransition viewKey={`page/${value}`} depth={0}>
-        <SubPage.Provider value={subPage}>{children}</SubPage.Provider>
+      <SectionCrumbs.Provider value={crumbs}>
+        <CompactOverride.Provider value={below ? pane.heading : null}>
+          {header}
+        </CompactOverride.Provider>
+      </SectionCrumbs.Provider>
+      {/* Every sub-page of the list or tabs is a sibling: each one rises the same way. A page
+          below a tab slides in over it, inside the pane, and back out to it. */}
+      <ViewTransition viewKey={below ? `below/${below.key}` : `page/${value}`} depth={belowDepth}>
+        {below ? (
+          <DetailPaneContext.Provider value={pane.value}>{children}</DetailPaneContext.Provider>
+        ) : (
+          // A section nested in another's pane (a token under 帳號安全 › 權杖) owns its tabs.
+          <DetailPaneContext.Provider value={null}>
+            <SubPage.Provider value={subPage}>{children}</SubPage.Provider>
+          </DetailPaneContext.Provider>
+        )}
       </ViewTransition>
     </WideSection>
   );
+}
+
+/** The pane heading of a page below a tab, as its PageHeader and TabIntro report it. */
+function useDetailPaneState(section?: { href: string; tab: string }): {
+  value: DetailPane;
+  heading: PaneHeading | null;
+} {
+  const [heading, setHeadingState] = useState<PaneHeading | null>(null);
+  const [info, setInfo] = useState<NavInfo | undefined>(undefined);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  // A header re-renders with new crumb objects; only a changed target or title is a change.
+  const setHeading = useCallback((next: PaneHeading | null) => {
+    setHeadingState((current) =>
+      current?.title === next?.title &&
+      current?.back?.href === next?.back?.href &&
+      current?.back?.label === next?.back?.label
+        ? current
+        : next,
+    );
+  }, []);
+  const sectionHref = section?.href;
+  const sectionTab = section?.tab;
+  const value = useMemo<DetailPane>(
+    () => ({
+      setHeading,
+      info,
+      setInfo,
+      actions,
+      setActions,
+      section: sectionHref && sectionTab ? { href: sectionHref, tab: sectionTab } : undefined,
+    }),
+    [setHeading, info, actions, sectionHref, sectionTab],
+  );
+  return { value, heading };
 }
 
 function WideSection<T extends string>({

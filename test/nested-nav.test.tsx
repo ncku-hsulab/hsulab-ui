@@ -181,3 +181,20 @@ test("a change no navigation caused stays still", async () => {
   expect(host.textContent).toBe("machine/new");
   expect(played).toEqual([]);
 });
+
+test("a double click on ‹ goes back once", async () => {
+  await app.tap("/items");
+  await app.tap("/items/x");
+  await app.tap("/items/y");
+  // Browsers deliver the traverse later (happy-dom does it at once): the second press comes
+  // before the first back has landed.
+  const back = window.history.back.bind(window.history);
+  window.history.back = () => void setTimeout(back, 10);
+  await app.act(async () => {
+    app.history.appBack();
+    app.history.appBack();
+    await wait(60);
+  });
+  window.history.back = back;
+  expect(app.shown().map((view) => view.dataset.viewKey)).toEqual(["open:x"]);
+});
