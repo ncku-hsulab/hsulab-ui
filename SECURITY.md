@@ -1,0 +1,43 @@
+# 安全性政策 · Security policy
+
+[繁體中文](#繁體中文) · [English](#english)
+
+## 繁體中文
+
+### 回報弱點
+
+請用 GitHub 的私下回報：到本 repo 的 **Security › Report a vulnerability**（[直接開啟](https://github.com/ncku-hsulab/hsulab-ui/security/advisories/new)）。不要開公開 issue、PR 或討論。
+
+請附上：受影響的元件與版本、重現步驟、影響，以及你測試時用的帳號或網址。我們會盡快回覆，修正後在 advisory 註明回報者（你不想具名也可以）。
+
+測試時只用你自己的帳號與資料，不要讀取或修改別人的資料、不要做阻斷服務測試，也不要對實驗室的機器或網路做掃描。
+
+### 範圍
+
+@ncku-hsulab/ui：共用元件套件 `@ncku-hsulab/ui`（Portal 管理介面與網站工作區使用），例如會造成 XSS、不安全連結或繞過確認步驟的元件行為。
+
+不在範圍內：第三方服務本身（GitHub、Cloudflare、Let's Encrypt）、需要已被入侵的裝置或管理員帳號才能成立的問題、社交工程，以及沒有實際影響的設定建議（例如缺少某個 header 但無法利用）。
+
+### 支援的版本
+
+只支援 GitHub Packages 上最新發佈的版本。各應用釘版本，修正後由應用升版。
+
+## English
+
+### Reporting a vulnerability
+
+Use GitHub private vulnerability reporting: **Security › Report a vulnerability** in this repository ([open it directly](https://github.com/ncku-hsulab/hsulab-ui/security/advisories/new)). Do not open a public issue, pull request or discussion.
+
+Include the affected component and version, steps to reproduce, the impact, and the account or URL you tested with. We will reply as soon as we can and credit you in the advisory once it is fixed, unless you prefer not to be named.
+
+Test only with your own account and data. Do not read or change other people's data, run denial-of-service tests, or scan the lab's machines or networks.
+
+### Scope
+
+@ncku-hsulab/ui: the shared component package `@ncku-hsulab/ui` used by the Portal dashboard and the website workspace, for example component behaviour that allows XSS, unsafe links or skipping a confirmation step.
+
+Out of scope: third-party services themselves (GitHub, Cloudflare, Let's Encrypt), issues that need an already compromised device or administrator account, social engineering, and configuration advice without a practical impact (for example a missing header that cannot be exploited).
+
+### Supported versions
+
+Only the latest version published to GitHub Packages is supported. Apps pin a version and pick up a fix by upgrading.
