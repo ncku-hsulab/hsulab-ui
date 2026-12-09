@@ -24,6 +24,7 @@ import {
   useNavBarState,
 } from "./nav-bar-state.js";
 import { parentOf } from "./navigation/parent.js";
+import { useRouteName, useRouteTrail, withOwnTitle } from "./navigation/route-chrome.js";
 import { CompactOverride, useDetailPane } from "./navigation/detail-pane.js";
 import { sectionSurface } from "./list.js";
 import { headerGap, type } from "./tokens.js";
@@ -76,7 +77,7 @@ export function PageHeader({
   navTitle,
   info,
   actions,
-  breadcrumbs,
+  breadcrumbs: given,
   status,
   subtitle,
   copyId,
@@ -90,6 +91,10 @@ export function PageHeader({
   navTitle?: string;
   info?: ReactNode;
   actions?: ReactNode;
+  /**
+   * Only for a page outside the app's route table (none in Portal): the trail comes from the
+   * table (`RouteTrailProvider`), with this page's title as its last crumb.
+   */
   breadcrumbs?: Crumb[];
   status?: ReactNode;
   subtitle?: ReactNode;
@@ -106,6 +111,16 @@ export function PageHeader({
   const plain = navTitle ?? (typeof title === "string" ? title : undefined);
   // A product's own page (我的工作區 › 帳號安全) has no back link; deeper pages do.
   const section = useContext(SectionCrumbs);
+  // The route table's trail. A section's header shows the whole trail (down to a page below a
+  // tab); any other header is the page itself: its title is the last crumb, and names its URL.
+  const routeTrail = useRouteTrail();
+  const breadcrumbs =
+    given ?? (routeTrail ? (section ? routeTrail : withOwnTitle(routeTrail, plain)) : undefined);
+  // Its full title (HsuLab Connect, not the bar's short Connect) is what pages below it say.
+  useRouteName(
+    !given && !section ? routeTrail?.at(-1)?.href : undefined,
+    typeof title === "string" ? title : plain,
+  );
   const back = parentOf(section ?? breadcrumbs);
   const pane = useDetailPane();
   const override = useContext(CompactOverride);
@@ -292,7 +307,7 @@ export function PageHeader({
             )}
           >
             {/* The ⓘ shares the title's element, so it is sized and centred on its line. */}
-            <span className="min-w-0 text-balance break-words">
+            <span className="min-w-0 self-baseline text-balance break-words">
               <h1 ref={heading} className="inline">
                 {title}
               </h1>
@@ -301,7 +316,7 @@ export function PageHeader({
                 <InfoTip label={shownInfo.label}>{shownInfo.content}</InfoTip>
               )}
             </span>
-            {status && <span className="flex items-center text-base font-normal">{status}</span>}
+            {status && <TitleStatus>{status}</TitleStatus>}
             {spinner}
           </div>
           {!pinned && (
@@ -517,11 +532,16 @@ function PaneHeading({
       )}
       <div className="flex min-h-10 items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className={cn("min-w-0 font-semibold tracking-tight break-words", type.barTitle)}>
+          <h2
+            className={cn(
+              "min-w-0 self-baseline font-semibold tracking-tight break-words",
+              type.barTitle,
+            )}
+          >
             {title}
             {info && <InfoTip label={info.label}>{info.content}</InfoTip>}
           </h2>
-          {status && <span className="flex items-center text-base font-normal">{status}</span>}
+          {status && <TitleStatus>{status}</TitleStatus>}
           {spinner}
         </div>
         <div ref={setActions} className="flex shrink-0 items-center gap-2 empty:hidden">
@@ -536,5 +556,18 @@ function PaneHeading({
       )}
       <div ref={noticeSlot} className="mt-3 empty:hidden" />
     </header>
+  );
+}
+
+/**
+ * A status beside a title (「• 線上」): on the title's baseline, so the small word sits on the
+ * same line as the large one instead of floating at its box's middle (2026-12-09). The dot opts
+ * out of the baseline and centres on the word's own line.
+ */
+function TitleStatus({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex self-baseline text-base font-normal [&>*]:items-baseline [&>*>[aria-hidden]]:self-center">
+      {children}
+    </span>
   );
 }

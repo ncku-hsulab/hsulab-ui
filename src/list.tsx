@@ -573,6 +573,59 @@ export function ProfileRow({
   return <Row leading={avatar} label={name} detail={subtitle} {...props} />;
 }
 
+/**
+ * The one primary action at the end of a form-like page that is not a `<form>` with a
+ * `SaveBar` (送出移交, 建立): a filled button under the last group, aligned with the groups'
+ * column, with the error (if any) right above it. Disabled looks disabled; a press while
+ * `busy` does nothing, and the spinner waits 300 ms. Never a text button alone in a group: that
+ * reads as an empty field.
+ */
+export function FormAction({
+  children,
+  onClick,
+  busy,
+  disabled,
+  destructive,
+  error,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  destructive?: boolean;
+  /** What went wrong, one line above the button. */
+  error?: ReactNode;
+}) {
+  const pending = Boolean(busy);
+  const slow = useDelayedPending(pending);
+  return (
+    <div className={cn(sectionGap, "grid justify-items-stretch gap-2 sm:justify-items-start")}>
+      {error && (
+        <p role="alert" className="px-1 text-[14px] text-destructive">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => !pending && onClick()}
+        disabled={disabled || slow}
+        aria-disabled={pending || undefined}
+        aria-busy={pending || undefined}
+        className={cn(
+          // Disabled stays the primary button, faded: never a grey box that reads as a field.
+          "inline-flex h-12 min-w-44 items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold transition-[background-color,opacity] select-none focus-on-fill focus-inset active:opacity-80 disabled:cursor-default disabled:opacity-40 disabled:active:opacity-40",
+          destructive
+            ? "bg-destructive text-white hover:bg-destructive/90"
+            : "bg-primary text-primary-foreground hover:bg-primary/90",
+        )}
+      >
+        <DelayedSpinner pending={pending} className="size-4" />
+        {children}
+      </button>
+    </div>
+  );
+}
+
 /** A text button at a row's end (「登出」, 「連結」), iOS style: no frame, tinted text. */
 export function RowButton({
   children,

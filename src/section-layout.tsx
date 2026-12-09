@@ -18,6 +18,7 @@ import { SPLIT_QUERY } from "./navigation/breakpoints.js";
 import type { Crumb } from "./breadcrumbs.js";
 import { Section, Row, type RowTone } from "./list.js";
 import { PageHeader, SectionCrumbs } from "./page-layout.js";
+import { useRouteName, useRouteTrail } from "./navigation/route-chrome.js";
 import { SubPage } from "./tab-intro.js";
 import { ViewTransition } from "./view-transition.js";
 import {
@@ -103,7 +104,7 @@ export function SectionLayout<T extends string>({
   label,
   title,
   header,
-  crumbs,
+  crumbs: given,
   pages,
   value,
   root,
@@ -121,8 +122,11 @@ export function SectionLayout<T extends string>({
   title: string;
   /** The section's PageHeader (root on phones; always on wider screens). */
   header: ReactNode;
-  /** Breadcrumbs up to and including the section. */
-  crumbs: Crumb[];
+  /**
+   * Breadcrumbs up to and including the section: from the route table (`RouteTrailProvider`)
+   * unless given (only outside a table).
+   */
+  crumbs?: Crumb[];
   pages: SectionPage<T>[];
   value: T;
   root: T;
@@ -146,6 +150,10 @@ export function SectionLayout<T extends string>({
   const belowDepth = below ? Math.max(1, below.depth ?? 1) : 0;
   const current = pages.find((page) => page.value === value);
   const rootPage = pages.find((page) => page.value === root);
+  // The section names its root URL (a machine's name), so every page below it says so.
+  useRouteName(rootPage?.href, title);
+  const routeTrail = useRouteTrail();
+  const crumbs = given ?? sectionCrumbs(routeTrail ?? [], rootPage?.href, title);
   const sectionHref = crumbs.at(-1)?.href;
   const pane = useDetailPaneState(
     sectionHref && current ? { href: sectionHref, tab: current.label } : undefined,
@@ -499,4 +507,12 @@ export function withIcons<T extends string, P extends Omit<SectionPage<T>, "icon
   fallback: LucideIcon,
 ): (P & { icon: LucideIcon })[] {
   return pages.map((page) => ({ ...page, icon: icons[page.value] ?? fallback }));
+}
+
+/** The route trail cut at the section's root page, the root titled by the section. */
+function sectionCrumbs(trail: Crumb[], rootHref: string | undefined, title: string): Crumb[] {
+  const path = (href: string) => href.split(/[?#]/)[0]!.replace(/(.)\/$/, "$1");
+  const index = rootHref ? trail.findIndex((crumb) => path(crumb.href) === path(rootHref)) : -1;
+  if (index < 0) return trail;
+  return [...trail.slice(0, index), { ...trail[index]!, label: title }];
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ListSkeleton } from "./skeleton.js";
 import { DelayedSpinner, PageState, useDelayedPending } from "./loading.js";
@@ -63,6 +63,23 @@ export function DataState({
   );
 }
 
+/**
+ * How notices line up with what is around them: `start` in a page's column (the default), `center`
+ * in a centred one (a full-screen screen, a result), so a short warning never sits off to one side.
+ * The container says it once; notices follow.
+ */
+const NoticeAlignContext = createContext<"start" | "center">("start");
+
+export function NoticeAlign({
+  value,
+  children,
+}: {
+  value: "start" | "center";
+  children: ReactNode;
+}) {
+  return <NoticeAlignContext.Provider value={value}>{children}</NoticeAlignContext.Provider>;
+}
+
 /** Inline result or error message that stays on the page. */
 export function Notice({
   tone = "info",
@@ -75,14 +92,17 @@ export function Notice({
   action?: ReactNode;
   className?: string;
 }) {
+  const centred = useContext(NoticeAlignContext) === "center";
   const content = (
     <>
-      <span className="min-w-0 flex-1">{children}</span>
+      <span className={cn("min-w-0", centred ? "text-pretty" : "flex-1")}>{children}</span>
       {action}
     </>
   );
   const style = cn(
     "flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm leading-6",
+    // Centred: as wide as its text (up to the column), in the middle, its lines centred.
+    centred && "mx-auto w-fit max-w-full justify-center text-center",
     tone === "info" && "bg-muted text-foreground",
     tone === "success" && "bg-success-soft text-success",
     tone === "warning" && "bg-warning-soft text-warning",
@@ -113,9 +133,12 @@ export function NavButton({
   tour,
   icon: Icon,
   collapse = false,
+  title,
 }: {
   children: ReactNode;
   onClick?: () => void;
+  /** A tooltip, e.g. why the action is unavailable. */
+  title?: string;
   type?: "button" | "submit";
   /** The form's id, for a submit outside the form element. */
   form?: string;
@@ -148,6 +171,7 @@ export function NavButton({
       aria-disabled={pending || undefined}
       aria-busy={pending || undefined}
       data-tour={tour}
+      title={title}
       className={cn(
         "-mr-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[17px] text-link transition-colors hover:bg-muted focus-inset focus-visible:bg-muted disabled:text-muted-foreground/60",
         strong && "font-semibold",
