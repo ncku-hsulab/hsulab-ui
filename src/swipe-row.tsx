@@ -1,4 +1,4 @@
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2, type LucideIcon } from "lucide-react";
 import {
   animate,
   m,
@@ -19,12 +19,24 @@ const OPEN_EVENT = "hsulab:swipe-open";
 /** iOS's swipe springs: quick, no bounce on open, a little on the way back. */
 const SPRING = { type: "spring", stiffness: 520, damping: 46, mass: 0.9 } as const;
 
-/** Another action revealed beside 刪除 (標為已讀…), left of it. */
+/** Another action revealed beside the primary one (標為已讀…), left of it. */
 export type SwipeAction = { label: string; onAction: () => void; className?: string };
 
 /**
+ * The trailing action a full swipe runs (and the hover button's): 刪除 by default. A reversible
+ * one (封存, 移除…) names itself and takes `tone: "primary"`, so only deleting is red.
+ */
+export type SwipePrimary = {
+  label: string;
+  /** The hover and keyboard button's icon (a trash can by default). */
+  icon?: LucideIcon;
+  tone?: "destructive" | "primary";
+};
+const DELETE: SwipePrimary = { label: "刪除", icon: Trash2, tone: "destructive" };
+
+/**
  * Where a swipe settles when the finger lifts (docs/UI-PATTERNS.md §3), as iOS Mail decides:
- * - past `full` of the row (or flung hard past the buttons): 刪除 runs;
+ * - past `full` of the row (or flung hard past the buttons): the primary action (刪除) runs;
  * - past half the buttons, or flung left: the buttons stay open;
  * - else it closes (a fling right always closes).
  */
@@ -76,11 +88,12 @@ export function tapIntent({
 
 /**
  * A list row with swipe actions, the iOS way (docs/UI-PATTERNS.md §3):
- * - on touch, the row follows the finger left to show 刪除 (and any other `actions`) under it;
- *   a full swipe deletes, a partial one stays open or closes by distance and speed; the row is
+ * - on touch, the row follows the finger left to show 刪除 (or `primary`, e.g. 封存, and any
+ *   other `actions`) under it; a full swipe runs it, a partial one stays open or closes by
+ *   distance and speed; the row is
  *   opaque throughout, and the page still scrolls vertically (the axis locks on the first move);
- * - with a mouse or keyboard, a trash button after the row's value, shown on hover or focus,
- *   with the tooltip 「刪除」 (screen readers always have it);
+ * - with a mouse or keyboard, a trash button (`primary.icon`) after the row's value, shown on
+ *   hover or focus, with the tooltip 「刪除」 (`primary.label`; screen readers always have it);
  * - in 編輯 (`selecting`), a check circle on the leading edge and a tap selects the row.
  * Deleting, two ways:
  * - undoable (no `confirmDelete`): the row slides out and closes the gap, then `onDelete` runs
@@ -101,16 +114,17 @@ export function SwipeRow({
   onDelete,
   confirmDelete,
   actions = [],
+  primary = DELETE,
   selecting = false,
   selected = false,
   onSelectedChange,
   inset = 60,
 }: {
   children: ReactNode;
-  /** What the row is, for the buttons' names (「刪除通知：…」). */
+  /** What the row is, for the buttons' names (「刪除通知：…」, 「封存通知：…」). */
   name: string;
   /**
-   * After the row has left: the list drops it. A promise (a refetch) is awaited before a row the
+   * After the row has left: the list drops it (or archives it: whatever `primary` names). A promise (a refetch) is awaited before a row the
    * list kept is shown again.
    */
   onDelete: () => void | Promise<unknown>;
@@ -120,6 +134,8 @@ export function SwipeRow({
    */
   confirmDelete?: () => Promise<boolean>;
   actions?: SwipeAction[];
+  /** The trailing action: 刪除 (red) unless the list names another, e.g. 封存. */
+  primary?: SwipePrimary;
   selecting?: boolean;
   selected?: boolean;
   onSelectedChange?: (selected: boolean) => void;
@@ -262,7 +278,9 @@ export function SwipeRow({
       window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: self.current }));
   }
 
-  const label = `刪除${name}`;
+  const label = `${primary.label}${name}`;
+  const PrimaryIcon = primary.icon ?? Trash2;
+  const destructive = (primary.tone ?? "destructive") === "destructive";
   // In 編輯 the check circle (16 px padding and 24 px) comes before the row's own padding.
   const separatorStart = inset + (selecting ? 40 : 0);
   return (
@@ -341,9 +359,10 @@ export function SwipeRow({
             tabIndex={open ? 0 : -1}
             onClick={() => void remove("button")}
             className={cn(
-              "flex flex-1 items-center bg-destructive text-[15px] font-medium text-white transition-transform duration-200 ease-out motion-reduce:transition-none",
+              "flex flex-1 items-center text-[15px] font-medium transition-transform duration-200 ease-out motion-reduce:transition-none",
+              destructive ? "bg-destructive text-white" : "bg-primary text-primary-foreground",
             )}
-            // A full swipe: 刪除 covers the other actions.
+            // A full swipe: the primary action covers the other actions.
             style={{
               transform: armed ? `translateX(-${ACTION_WIDTH * actions.length}px)` : undefined,
             }}
@@ -354,7 +373,7 @@ export function SwipeRow({
               animate={armed && !reduced ? { scale: [1, 1.12, 1] } : { scale: 1 }}
               transition={{ duration: 0.22 }}
             >
-              刪除
+              {primary.label}
             </m.span>
           </button>
         </div>
@@ -398,12 +417,15 @@ export function SwipeRow({
                   data-delete
                   aria-label={label}
                   onClick={() => void remove("trash")}
-                  className="grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-focus-within/swipe:opacity-100 group-hover/swipe:opacity-100 hover:bg-muted hover:text-destructive focus-inset focus-visible:opacity-100"
+                  className={cn(
+                    "grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] group-focus-within/swipe:opacity-100 group-hover/swipe:opacity-100 hover:bg-muted focus-inset focus-visible:opacity-100",
+                    destructive ? "hover:text-destructive" : "hover:text-foreground",
+                  )}
                 >
-                  <Trash2 className="size-4" aria-hidden />
+                  <PrimaryIcon className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>刪除</TooltipContent>
+              <TooltipContent>{primary.label}</TooltipContent>
             </Tooltip>
           </span>
         )}

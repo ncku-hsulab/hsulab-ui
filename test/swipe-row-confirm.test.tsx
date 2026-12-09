@@ -11,7 +11,11 @@ beforeAll(async () => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-async function mount(props: { onDelete: () => void; confirmDelete?: () => Promise<boolean> }) {
+async function mount(props: {
+  onDelete: () => void;
+  confirmDelete?: () => Promise<boolean>;
+  primary?: import("../src/swipe-row").SwipePrimary;
+}) {
   const [{ act }, { createRoot }, { SwipeRow }, { TooltipProvider }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
@@ -97,5 +101,31 @@ test("without confirmDelete, the trash button deletes at once (the list offers �
   await row.click("[data-delete]");
   await row.until(() => deleted.length > 0);
   expect(deleted).toEqual(["row"]);
+  await row.unmount();
+});
+
+test("a reversible primary action names itself and is not red", async () => {
+  const done: string[] = [];
+  const row = await mount({
+    onDelete: () => void done.push("archived"),
+    primary: { label: "封存", tone: "primary" },
+  });
+  const revealed = row.host.querySelector<HTMLElement>("[aria-hidden] button:last-child")!;
+  expect(revealed.textContent).toBe("封存");
+  expect(revealed.className).toContain("bg-primary");
+  expect(revealed.className).not.toContain("bg-destructive");
+  expect(row.host.querySelector("[data-delete]")!.getAttribute("aria-label")).toBe("封存：測試");
+  await row.click("[data-delete]");
+  await row.until(() => done.length > 0);
+  expect(done).toEqual(["archived"]);
+  await row.unmount();
+});
+
+test("by default the primary action is 刪除, in red", async () => {
+  const row = await mount({ onDelete: () => undefined });
+  const revealed = row.host.querySelector<HTMLElement>("[aria-hidden] button:last-child")!;
+  expect(revealed.textContent).toBe("刪除");
+  expect(revealed.className).toContain("bg-destructive");
+  expect(row.host.querySelector("[data-delete]")!.getAttribute("aria-label")).toBe("刪除：測試");
   await row.unmount();
 });
