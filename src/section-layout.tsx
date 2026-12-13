@@ -425,7 +425,8 @@ function WideSection<T extends string>({
               })}
             </ul>
           </nav>
-          {content}
+          {/* The 11-unit tab row occupies space above sticky content only in this layout. */}
+          <div className="[--section-tabs-height:2.75rem]">{content}</div>
         </>
       ) : (
         <div

@@ -78,6 +78,7 @@ export function PageHeader({
   info,
   actions,
   breadcrumbs: given,
+  backOnly = false,
   status,
   subtitle,
   copyId,
@@ -96,6 +97,8 @@ export function PageHeader({
    * table (`RouteTrailProvider`), with this page's title as its last crumb.
    */
   breadcrumbs?: Crumb[];
+  /** Keep the route-derived parent link without repeating its trail above the title. */
+  backOnly?: boolean;
   status?: ReactNode;
   subtitle?: ReactNode;
   copyId?: { value: string; label?: string };
@@ -283,7 +286,7 @@ export function PageHeader({
         className={cn(pinned ? "-mt-2 empty:hidden" : headerGap, className)}
         data-phone-title={phoneTitle}
       >
-        {breadcrumbs ? (
+        {breadcrumbs && !backOnly ? (
           <Breadcrumbs
             items={breadcrumbs}
             back={back}
@@ -426,7 +429,7 @@ function CompactBar({
       >
         <Bleed className="border-b border-border" />
         {back && (
-          <div className="absolute inset-y-0 left-0 flex max-w-36 items-center">
+          <div className="absolute inset-y-0 left-0 flex w-36 items-center">
             <BackLink crumb={back} />
           </div>
         )}
