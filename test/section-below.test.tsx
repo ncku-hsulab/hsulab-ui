@@ -30,7 +30,7 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-async function render(at: number, below: boolean) {
+async function render(at: number, below: boolean, backOnly = false) {
   width = at;
   const [{ act }, { createRoot }, { SectionLayout }, { PageHeader }, { TabIntro }] =
     await Promise.all([
@@ -70,7 +70,7 @@ async function render(at: number, below: boolean) {
         label="k3s 的頁面"
         title="k3s"
         crumbs={crumbs}
-        header={<PageHeader title="k3s" breadcrumbs={crumbs} />}
+        header={<PageHeader title="k3s" breadcrumbs={crumbs} backOnly={backOnly} />}
         pages={[
           { value: "overview", label: "概覽", href: "/m/k3s", icon: LayoutList },
           { value: "ssh", label: "SSH 與終端機", href: "/m/k3s/ssh", icon: SquareTerminal },
@@ -120,4 +120,13 @@ test("phones: the page below is its own screen with its own title", async () => 
   expect(host.querySelector("[data-pane-heading]")).toBeNull();
   expect(host.querySelector("h1")?.textContent).toBe("可登入的人");
   expect(host.querySelector('nav[aria-label="k3s 的頁面"]')).toBeNull();
+});
+
+test("a back-only section retains its parent without repeating the trail", async () => {
+  const host = await render(1440, false, true);
+  expect(host.querySelector('header nav[aria-label="頁面位置"]')).toBeNull();
+  expect(host.querySelector('header a[aria-label="返回分享給我"]')?.getAttribute("href")).toBe(
+    "/shared",
+  );
+  expect(host.querySelector("h1")?.textContent).toBe("k3s");
 });
